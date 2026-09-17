@@ -1,5 +1,5 @@
 import React from "react";
-import { Flame, Sparkles, Award } from "lucide-react";
+import { Flame, Award } from "lucide-react";
 
 interface FeatureItem {
   icon: React.ReactNode;

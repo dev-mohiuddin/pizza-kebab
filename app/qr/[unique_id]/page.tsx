@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Sparkles,
   ShoppingBag,
   Tag,
   BadgePercent,
@@ -234,7 +233,7 @@ export default function QrLandingPage({
                     transition={{ delay: 0.3, duration: 0.5, type: "spring" }}
                     className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-cyellow/30 to-cyellow/10 border border-cyellow/20 flex items-center justify-center backdrop-blur-sm"
                   >
-                    <Sparkles className="w-8 h-8 text-cyellow" />
+                    <BadgePercent className="w-8 h-8 text-cyellow" />
                   </motion.div>
 
                   {/* Offer title */}

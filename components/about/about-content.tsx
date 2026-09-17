@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { aboutBg, aboutSecImg } from "@/public";
 import Image from "next/image";
-import { Clock, Users, Award, HandHeart, Flame, UtensilsCrossed, Sparkles, ChevronRight } from "lucide-react";
+import { Clock, Users, Award, HandHeart, Flame, UtensilsCrossed, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { fullDashedBorder } from "@/lib/utils";
 import { MotionDiv, MotionSection } from "@/components/ui/motion";
@@ -213,7 +213,7 @@ export default function AboutContent() {
 
             <div className="p-8 sm:p-10 rounded-3xl bg-card border border-border/60 shadow-lg relative overflow-hidden">
               <div className="w-12 h-12 rounded-2xl bg-cfresh/20 border border-cfresh/30 flex items-center justify-center text-cfresh mb-6 shadow-sm">
-                <Sparkles className="w-6 h-6" />
+                <UtensilsCrossed className="w-6 h-6" />
               </div>
               <h3 className="text-2xl font-black uppercase tracking-tight text-foreground mb-3">
                 Charcoal Flame Grill

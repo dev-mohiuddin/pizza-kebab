@@ -10,7 +10,7 @@ import {
   Utensils,
   Gift,
   PartyPopper,
-  Sparkles,
+  ChefHat,
   Flame,
 } from "lucide-react";
 import { MotionDiv, MotionSection, MotionH2 } from "@/components/ui/motion";
@@ -224,7 +224,7 @@ export default function FeatureSection() {
             {
               val: settings?.setting?.years_of_experience || "10+",
               lbl: "Years of Pizza & Grill Craft",
-              icon: <Sparkles className="w-4 h-4 text-cyellow mb-2" />,
+              icon: <ChefHat className="w-4 h-4 text-cyellow mb-2" />,
             },
             {
               val: settings?.setting?.menu_dish || "25+",

@@ -10,9 +10,10 @@ import {
   UtensilsCrossed,
   CalendarDays,
   Flame,
-  Sparkles,
   Clock,
   ChevronRight,
+  ChefHat,
+  Award,
 } from "lucide-react";
 
 function Hero() {
@@ -86,7 +87,7 @@ function Hero() {
               <Flame className="w-3.5 h-3.5 text-cyellow" /> 450°C Stone-Baked Oven
             </span>
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 dark:bg-white/10 border border-white/20 dark:border-white/15 text-white backdrop-blur-md shadow-sm">
-              <Sparkles className="w-3.5 h-3.5 text-cyellow" /> Flame-Grilled Kebabs
+              <UtensilsCrossed className="w-3.5 h-3.5 text-cyellow" /> Flame-Grilled Kebabs
             </span>
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 dark:bg-white/10 border border-white/20 dark:border-white/15 text-white backdrop-blur-md shadow-sm">
               <Clock className="w-3.5 h-3.5 text-cyellow" /> Fast & Hot Delivery
@@ -154,7 +155,7 @@ function Hero() {
             {/* Floating Badge 2: Fresh & Sizzling */}
             <div className="absolute -bottom-3 left-2 bg-card/95 dark:bg-cblack/85 backdrop-blur-md border border-border/60 dark:border-white/20 rounded-2xl px-4 py-3 shadow-xl flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-cfresh/20 border border-cfresh/30 flex items-center justify-center text-cfresh">
-                <Sparkles className="w-5 h-5" />
+                <Award className="w-5 h-5" />
               </div>
               <div className="text-left">
                 <p className="text-[10px] uppercase font-bold text-muted-foreground dark:text-white/60 tracking-wider">
