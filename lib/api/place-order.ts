@@ -17,20 +17,70 @@ export const createOrder = async (data: any, reservationId?: string | null, key?
   return postJson(url, data);
 };
 
-export const getDiscount = async (data: any) => {
-  const params = new URLSearchParams({
-    loyalty_discount_code: data.loyalty_discount_code || "",
-    order_types: data.order_types || "",
-    sub_total: data.sub_total?.toString() || "",
-  }).toString();
-  
-  const response = await fetch(`/api/get-discount?${params}`, {
-    method: "GET",
+export interface DiscountCalculationQuote {
+  restaurant_id?: number;
+  postcode?: string | null;
+  order_total?: number | null;
+  deliverable?: boolean | null;
+  reason?: string | null;
+  message?: string | null;
+  delivery_fee?: number | null;
+  total_vat?: number | null;
+  vat_type?: "inclusive" | "exclusive" | string | null;
+  service_charge?: number | null;
+  delivery_total?: number | null;
+  grand_total?: number | null;
+  distance_miles?: number | null;
+  minimum_order?: number | null;
+  maximum_order?: number | null;
+  payment_methods?: string[];
+  discount_amount?: number | null;
+  online_discount_amount?: number | null;
+  total_price?: number | null;
+}
+
+export interface DiscountCalculationResponse {
+  status: "success" | "failure" | string;
+  message?: string;
+  data?: DiscountCalculationQuote;
+}
+
+export const getDiscount = async (data: {
+  loyalty_discount_code: string;
+  order_types: string;
+  sub_total: number | string;
+  delivery_fee?: number | string;
+  service_charge?: number | string;
+  total_vat?: number | string;
+  vat_type?: string;
+  delivery_total?: number | string;
+  distance_miles?: number | string;
+  postcode?: string;
+  items?: any[];
+}): Promise<DiscountCalculationResponse> => {
+  const response = await fetch(`/api/get-discount`, {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
     cache: "no-store",
   });
 
-  return response.json();
+  const text = await response.text();
+  if (!text) {
+    return {
+      status: "failure",
+      message: `Empty response (${response.status})`,
+    };
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      status: "failure",
+      message: `Invalid JSON response (${response.status})`,
+    };
+  }
 };
 
 export const websiteConfig = async () => {
@@ -46,4 +96,4 @@ export const getOnlineDiscountQuote = async () => {
     cache: "no-store",
   });
   return response.json();
-};
+};

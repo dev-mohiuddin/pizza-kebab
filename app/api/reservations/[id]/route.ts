@@ -11,7 +11,7 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const key = searchParams.get("key");
 
-  const restaurantId = process.env.RESTAURANT_ID || "1";
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/reservations/${id}${key ? `?key=${key}` : ""}`;
 
   if (process.env.NODE_ENV !== "production") {

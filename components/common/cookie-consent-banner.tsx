@@ -44,7 +44,7 @@ export function CookieConsentBanner() {
       className="fixed bottom-3 left-3 right-3 z-200 md:max-w-md lg:max-w-lg md:left-auto md:right-6 pointer-events-auto"
       style={{ zIndex: 99999 }}
     >
-      <Card className="border border-border/60 shadow-2xl bg-card/95 backdrop-blur-md rounded-2xl">
+      <Card className="border-2 shadow-2xl bg-white dark:bg-slate-900 border-cyellow/20">
         <CardContent className="p-3 sm:p-6">
           <div className="flex justify-between items-start gap-2 sm:gap-4">
             <div className="space-y-2 sm:space-y-3">
@@ -63,7 +63,7 @@ export function CookieConsentBanner() {
               <div className="flex flex-col sm:flex-row gap-2 pt-1 sm:pt-2">
                 <Button
                   onClick={handleAccept}
-                  className="bg-cyellow hover:bg-cyellow/90 text-cblack font-black uppercase tracking-wider rounded-full shadow-pizza h-9 sm:h-10 text-xs sm:text-sm px-5"
+                  className="bg-cyellow hover:bg-cyellow/90 text-white font-semibold h-8 sm:h-auto text-xs sm:text-sm px-3 sm:px-4"
                 >
                   Accept All
                 </Button>

@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { MotionDiv, MotionSection } from "@/components/ui/motion";
 import { fadeInUp, staggerContainer } from "@/lib/animation-variants";
-import { formatLabel } from "@/lib/utils";
+import { formatLabel, formatCurrency } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import AddToCartButton from "@/components/menu/add-to-cart-button";
 import CustomizeButton from "@/components/menu/customize-details-dialog";
@@ -71,16 +71,16 @@ const TopSellingCard = ({ foodItem }: { foodItem: any }) => {
           {foodItem?.combo_items ? (
             <div className="flex items-center gap-1.5 bg-cblack/90 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-cyellow/40 shadow-lg">
               <span className="text-base font-black text-cyellow leading-none">
-                £{foodItem?.discount_price}
+                {formatCurrency(foodItem?.discount_price)}
               </span>
               <span className="text-xs text-muted-foreground line-through">
-                £{price}
+                {formatCurrency(price)}
               </span>
             </div>
           ) : (
             <div className="bg-cblack/90 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-cyellow/40 shadow-lg">
               <span className="text-base font-black text-cyellow leading-none">
-                £{price}
+                {formatCurrency(price)}
               </span>
             </div>
           )}

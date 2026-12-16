@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { blogBg } from "@/public";
 import { MotionDiv, MotionSection } from "@/components/ui/motion";
 import {
@@ -7,8 +9,21 @@ import {
   staggerContainer,
   textReveal,
 } from "@/lib/animation-variants";
+import { parseHtml } from "../common/html-parser";
 
 export default function CookiePolicyContent() {
+  const [mounted, setMounted] = useState(false);
+  const settings = useSelector((state: any) => state.allSettings.config);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const cookieHtml: string | null = settings?.setting?.cookie_policy ?? null;
+  const hasDynamicContent = Boolean(
+    cookieHtml && cookieHtml.replace(/<[^>]*>/g, "").trim().length > 0
+  );
+
   return (
     <MotionDiv
       initial="hidden"
@@ -20,7 +35,7 @@ export default function CookiePolicyContent() {
         className="relative w-full h-[30vh] md:h-[40vh] bg-cover bg-center"
         style={{ backgroundImage: `url(${blogBg.src})` }}
       >
-        <div className="absolute inset-0 bg-black/45 dark:bg-black/75 transition-colors duration-300" />
+        <div className="absolute inset-0 bg-black opacity-50" />
         <MotionDiv
           variants={textReveal}
           className="relative px-4 z-10 flex flex-col items-center justify-center h-full text-white text-center"
@@ -37,6 +52,10 @@ export default function CookiePolicyContent() {
         className="container max-w-5xl mx-auto px-4 py-8 md:py-16"
       >
         <div className="prose dark:prose-invert max-w-none">
+          {mounted && hasDynamicContent ? (
+            parseHtml(cookieHtml!)
+          ) : (
+            <>
           <MotionSection variants={textReveal} className="mb-10">
             <h2 className="text-2xl font-bold mb-4">1. What are Cookies?</h2>
             <p className="mb-4">
@@ -70,6 +89,8 @@ export default function CookiePolicyContent() {
               We may update our Cookie Policy from time to time. We encourage you to periodically review this page for the latest information on our cookie practices.
             </p>
           </MotionSection>
+            </>
+          )}
         </div>
       </MotionSection>
     </MotionDiv>

@@ -6,8 +6,9 @@ import type {
 } from "axios";
 // import { handleLogout } from "./utils";
 
-const baseUrl = "https://api.staging.amaanah.uk";
-// const baseUrl = "http://127.0.0.1:8000";
+const baseUrl = (
+  process.env.NEXT_PUBLIC_API_BASE_URL || "https://api-test.amaanahsoft.com"
+).replace(/\/$/, "");
 
 let isLoggingOut = false;
 

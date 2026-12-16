@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { blogBg } from "@/public";
 import { MotionDiv, MotionSection } from "@/components/ui/motion";
 import {
@@ -7,8 +9,21 @@ import {
   staggerContainer,
   textReveal,
 } from "@/lib/animation-variants";
+import { parseHtml } from "../common/html-parser";
 
 export default function PrivacyPolicyContent() {
+  const [mounted, setMounted] = useState(false);
+  const settings = useSelector((state: any) => state.allSettings.config);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const privacyHtml: string | null = settings?.setting?.privacy_policy ?? null;
+  const hasDynamicContent = Boolean(
+    privacyHtml && privacyHtml.replace(/<[^>]*>/g, "").trim().length > 0
+  );
+
   return (
     <MotionDiv
       initial="hidden"
@@ -20,7 +35,7 @@ export default function PrivacyPolicyContent() {
         className="relative w-full h-[30vh] md:h-[40vh] bg-cover bg-center"
         style={{ backgroundImage: `url(${blogBg.src})` }}
       >
-        <div className="absolute inset-0 bg-black/45 dark:bg-black/75 transition-colors duration-300" />
+        <div className="absolute inset-0 bg-black opacity-50" />
         <MotionDiv
           variants={textReveal}
           className="relative px-4 z-10 flex flex-col items-center justify-center h-full text-white text-center"
@@ -39,6 +54,10 @@ export default function PrivacyPolicyContent() {
         className="container max-w-5xl mx-auto px-4 py-8 md:py-16"
       >
         <div className="prose dark:prose-invert max-w-none">
+          {mounted && hasDynamicContent ? (
+            parseHtml(privacyHtml!)
+          ) : (
+            <>
           <MotionSection variants={textReveal} className="mb-10">
             <h2 className="text-2xl font-bold mb-4">1. Introduction</h2>
             <p className="mb-4">
@@ -112,6 +131,8 @@ export default function PrivacyPolicyContent() {
               If you have questions or comments about this policy, you may email us at support@restaurant-online.com.
             </p>
           </MotionSection>
+            </>
+          )}
         </div>
       </MotionSection>
     </MotionDiv>

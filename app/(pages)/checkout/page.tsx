@@ -1,5 +1,5 @@
 "use client";
-import React, { useMemo, useEffect, useState, useCallback, memo } from "react";
+import React, { useMemo, useEffect, useState, useCallback, memo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,12 @@ import {
   CreditCard,
   Banknote,
   CheckCircle2,
+  Store,
+  Bike,
+  AlertCircle,
+  Info,
+  ShoppingBag,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,11 +37,21 @@ import {
 } from "@/components/ui/form";
 import { removeItem } from "@/redux/slices/cart-slice";
 import { getVatRates } from "@/lib/api/essentail-menu";
-import { calculateVAT } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import {
+  applyPickupServiceChargeVat,
+  calculateVAT,
+  cn,
+  formatCurrency,
+} from "@/lib/utils";
 import { toast } from "sonner";
-import { getDiscount } from "@/lib/api/place-order";
-import { getDeliveryCharge } from "@/lib/api/delivery-charge";
+import {
+  getDiscount,
+  type DiscountCalculationQuote,
+} from "@/lib/api/place-order";
+import {
+  getDeliveryCharge,
+  type DeliveryChargeQuote,
+} from "@/lib/api/delivery-charge";
 import { getReservationDetails } from "@/lib/api/server-api";
 import {
   clearReservationDetails,
@@ -43,7 +59,9 @@ import {
   setLoading,
   setReservationData,
 } from "@/redux/slices/reservation-details-slice";
+import { fetchWebsiteConfig } from "@/redux/slices/all-settings-slice";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrderSuccessModal } from "@/components/checkout/order-success-modal";
 
 const formSchema = z
   .object({
@@ -56,9 +74,8 @@ const formSchema = z
       .regex(/^\d+$/, { message: "Phone number must contain only digits" }),
     email: z
       .string()
-      .email({ message: "Invalid email address" })
-      .optional()
-      .or(z.literal("")),
+      .min(1, { message: "Email is required" })
+      .email({ message: "Invalid email address" }),
     preOrder: z.boolean().optional(),
     pre_order_date_and_time: z
       .string()
@@ -156,9 +173,16 @@ const OrderSummary = memo(
     advanceAmount = 0,
     confirmButtonText,
     deliveryCharge = 0,
+    serviceCharge = 0,
+    showServiceCharge = false,
+    deliveryType = "delivery",
     onConfirm,
     appliedVoucher = null,
     discountName = "",
+    onlineDiscountAmount = 0,
+    applyingDiscount = false,
+    deliveryQuote = null,
+    grandTotalOverride = null,
   }: {
     cartItems: any[];
     vatBreakdown: any;
@@ -176,15 +200,55 @@ const OrderSummary = memo(
     showAdvanceAmount?: boolean;
     advanceAmount?: number;
     deliveryCharge?: number;
+    serviceCharge?: number;
+    showServiceCharge?: boolean;
+    deliveryType?: string;
     confirmButtonText?: string;
     onConfirm?: () => Promise<void> | (() => void);
     appliedVoucher?: string | null;
     discountName?: string;
+    onlineDiscountAmount?: number;
+    applyingDiscount?: boolean;
+    deliveryQuote?: DeliveryChargeQuote | null;
+    grandTotalOverride?: number | null;
   }) => {
+    const calculatedTotalToPay = useMemo(() => {
+      if (
+        grandTotalOverride !== null &&
+        grandTotalOverride !== undefined &&
+        Number.isFinite(Number(grandTotalOverride))
+      ) {
+        const advance = showAdvanceAmount ? advanceAmount || 0 : 0;
+        return Math.max(0, Number(grandTotalOverride) - advance);
+      }
+      const baseTotal = vatBreakdown?.finalTotal || 0;
+      const advance = showAdvanceAmount ? advanceAmount || 0 : 0;
+      return Math.max(
+        0,
+        baseTotal -
+          (discount || 0) -
+          (onlineDiscountAmount || 0) +
+          (showDeliveryCharge ? deliveryCharge : 0) +
+          (showServiceCharge ? serviceCharge : 0) -
+          advance,
+      );
+    }, [
+      grandTotalOverride,
+      vatBreakdown?.finalTotal,
+      discount,
+      onlineDiscountAmount,
+      showDeliveryCharge,
+      deliveryCharge,
+      showServiceCharge,
+      serviceCharge,
+      showAdvanceAmount,
+      advanceAmount,
+    ]);
+
     return (
       <div className="bg-card dark:bg-cblack rounded-lg overflow-hidden shadow-sm border border-border">
         {/* Header */}
-        <div className="bg-card border-b border-border/50 p-6 text-foreground">
+        <div className="bg-[#1A2433] p-6 text-white">
           <h2 className="text-xl font-medium">Order Summary</h2>
           <p className="text-sm text-gray-300 mt-1">
             {cartItems?.length} {cartItems?.length === 1 ? "item" : "items"} in
@@ -203,8 +267,8 @@ const OrderSummary = memo(
                 <div className="flex justify-between items-start">
                   <h4 className="font-semibold text-sm">{item?.name}</h4>
                   <span className="font-semibold text-sm">
-                    £{item?.price} × {item?.quantity} = £
-                    {(item?.price * item?.quantity).toFixed(2)}
+                    {formatCurrency(item?.price)} × {item?.quantity} ={" "}
+                    {formatCurrency(item?.price * item?.quantity)}
                   </span>
                 </div>
                 <div className="flex justify-between items-start">
@@ -237,13 +301,19 @@ const OrderSummary = memo(
                     onChange={(e) => onVoucherChange(e.target.value)}
                     placeholder="Enter voucher code"
                     className="h-11 bg-background"
+                    disabled={applyingDiscount}
                   />
                   <Button
                     type="button"
-                    className="h-11 px-6 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
+                    className="h-11 px-6 bg-[#1A2433] hover:bg-[#2a384b] text-white min-w-[92px]"
                     onClick={onApplyDiscount}
+                    disabled={applyingDiscount}
                   >
-                    Apply
+                    {applyingDiscount ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      "Apply"
+                    )}
                   </Button>
                 </div>
               </div>
@@ -257,70 +327,126 @@ const OrderSummary = memo(
             <div className="flex justify-between text-muted-foreground">
               <span>Sub total</span>
               <span className="font-medium text-foreground">
-                £{vatBreakdown?.subtotal.toFixed(2)}
+                {formatCurrency(vatBreakdown?.subtotal)}
               </span>
             </div>
 
-            {vatData?.is_vat_enabled && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>VAT </span>
+            {showDeliveryCharge && (
+              <div className="flex justify-between items-center text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span>Delivery Fee</span>
+                  {deliveryQuote && Number(deliveryQuote.distance_miles) > 0 && (
+                    <span className="text-[10px] font-semibold tracking-wider px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                      {Number(deliveryQuote.distance_miles).toFixed(2)} mi
+                    </span>
+                  )}
+                </div>
                 <span className="font-medium text-foreground">
-                  £{vatBreakdown?.totalVatAmount.toFixed(2)}
+                  {formatCurrency(deliveryCharge || 0)}
+                </span>
+              </div>
+            )}
+            {showServiceCharge && serviceCharge > 0 && (
+              <div className="flex justify-between items-center text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span>Online Ordering Fee</span>
+                  <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                    {deliveryType === "pickup" ? "Pickup" : "Delivery"}
+                  </span>
+                </div>
+                <span className="font-medium text-foreground">
+                  {formatCurrency(serviceCharge || 0)}
+                </span>
+              </div>
+            )}
+            {showAdvanceAmount && advanceAmount > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>Advance Amount</span>
+                <span className="font-medium text-foreground">
+                  - {formatCurrency(advanceAmount || 0)}
                 </span>
               </div>
             )}
             {showDiscount && (
-              <div className="space-y-1">
-                <div className="flex justify-between items-center text-muted-foreground">
-                  <span>Discount</span>
-                  <span className={cn(
-                    "font-medium",
-                    discount > 0 
-                      ? "text-emerald-600 dark:text-emerald-400 font-bold" 
-                      : "text-foreground"
-                  )}>
-                    {discount > 0 ? `- £ ${discount.toFixed(2)}` : `£ ${discount.toFixed(2)}`}
-                  </span>
-                </div>
-                {discount > 0 && (
-                  <div className="flex justify-end">
-                    <span className="text-[10px] sm:text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-900/30 flex items-center gap-1.5 animate-pulse">
-                      <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                      {appliedVoucher ? `Voucher: ${appliedVoucher}` : `${discountName || "Auto Discount"} Applied`}
-                    </span>
-                  </div>
+              <div className="space-y-2">
+                {appliedVoucher ? (
+                  <>
+                    {onlineDiscountAmount > 0 && (
+                      <div className="flex justify-between items-center text-muted-foreground">
+                        <span>Online Discount</span>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                          - {formatCurrency(onlineDiscountAmount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center gap-3">
+                      <span className="text-[10px] sm:text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-900/30 flex items-center gap-1.5 animate-pulse">
+                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                        {`Voucher: ${appliedVoucher}`}
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        - {formatCurrency(discount || 0)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between items-center text-muted-foreground">
+                      <span>Discount</span>
+                      <span className={cn(
+                        "font-medium",
+                        discount > 0
+                          ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                          : "text-foreground"
+                      )}>
+                        {discount > 0
+                          ? `- ${formatCurrency(discount)}`
+                          : formatCurrency(discount)}
+                      </span>
+                    </div>
+                    {discount > 0 && (
+                      <div className="flex justify-end">
+                        <span className="text-[10px] sm:text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-900/30 flex items-center gap-1.5 animate-pulse">
+                          <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                          {`${discountName || "Auto Discount"} Applied`}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
-            {showDeliveryCharge && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Delivery Charge</span>
+            {vatData?.is_vat_enabled && (
+              <div className="flex justify-between items-center text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <span>VAT</span>
+                  {vatData?.type && (
+                    <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                      {vatData.type}
+                    </span>
+                  )}
+                </div>
                 <span className="font-medium text-foreground">
-                  £ {Number(deliveryCharge || 0).toFixed(2)}
+                  {formatCurrency(vatBreakdown?.totalVatAmount || 0)}
                 </span>
               </div>
             )}
-            {showAdvanceAmount && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Advance Amount</span>
-                <span className="font-medium text-foreground">
-                  - £ {Number(advanceAmount || 0).toFixed(2)}
+
+            <Separator className="my-3 border-border/80" />
+
+            <div className="flex justify-between items-baseline pt-1">
+              <div>
+                <span className="text-base font-semibold text-foreground">
+                  Total to Pay
                 </span>
+                <p className="text-[11px] text-muted-foreground">
+                  All taxes & applicable fees included
+                </p>
               </div>
-            )}
-            {showAdvanceAmount && (
-              <div className="flex justify-between text-muted-foreground">
-                <span>Total Amount</span>
-                <span className="font-medium text-foreground">
-                  £{" "}
-                  {Number(
-                    vatBreakdown?.finalTotal +
-                      (showDeliveryCharge ? deliveryCharge : 0) -
-                      (advanceAmount || 0),
-                  ).toFixed(2)}
-                </span>
-              </div>
-            )}
+              <span className="text-xl sm:text-2xl font-bold text-cyellow">
+                {formatCurrency(calculatedTotalToPay)}
+              </span>
+            </div>
           </div>
 
           {/* Pay Button */}
@@ -329,25 +455,12 @@ const OrderSummary = memo(
               type={onConfirm ? "button" : "submit"}
               onClick={onConfirm ? onConfirm : undefined}
               disabled={loading}
-              className="w-full h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold text-lg font-medium rounded-md mt-4"
+              className="w-full h-12 bg-cyellow hover:bg-[#a6764b] text-white text-lg font-medium rounded-md mt-4"
             >
               {confirmButtonText ||
                 (paymentMethod === "card"
-                  ? (() => {
-                      const baseTotal = vatBreakdown?.finalTotal || 0;
-                      const advance = showAdvanceAmount
-                        ? advanceAmount || 0
-                        : 0;
-                      const payable = Math.max(
-                        0,
-                        baseTotal -
-                          (discount || 0) +
-                          (showDeliveryCharge ? deliveryCharge : 0) -
-                          advance,
-                      );
-                      return `Pay £ ${payable.toFixed(2)}`;
-                    })()
-                  : `Place Order`)}
+                  ? `Pay ${formatCurrency(calculatedTotalToPay)}`
+                  : `Place Order • ${formatCurrency(calculatedTotalToPay)}`)}
             </Button>
           )}
         </div>
@@ -360,43 +473,157 @@ OrderSummary.displayName = "OrderSummary";
 
 // Memoized Delivery Type Tabs Component
 const DeliveryTypeTabs = memo(
-  ({ deliveryType, setValue }: { deliveryType: string; setValue: any }) => {
-    const handlePickup = useCallback(
-      () => setValue("deliveryType", "pickup"),
-      [setValue],
-    );
-    const handleDelivery = useCallback(
-      () => setValue("deliveryType", "delivery"),
-      [setValue],
-    );
+  ({
+    deliveryType,
+    setValue,
+    isPickupAvailable = true,
+    isDeliveryAvailable = true,
+    pickupServiceCharge = 0,
+    deliveryServiceCharge = 0,
+    pickupServiceChargeEnabled = false,
+    deliveryServiceChargeEnabled = false,
+  }: {
+    deliveryType: string;
+    setValue: any;
+    isPickupAvailable?: boolean;
+    isDeliveryAvailable?: boolean;
+    pickupServiceCharge?: number;
+    deliveryServiceCharge?: number;
+    pickupServiceChargeEnabled?: boolean;
+    deliveryServiceChargeEnabled?: boolean;
+  }) => {
+    const handlePickup = useCallback(() => {
+      if (isPickupAvailable) {
+        setValue("deliveryType", "pickup");
+      }
+    }, [setValue, isPickupAvailable]);
 
+    const handleDelivery = useCallback(() => {
+      if (isDeliveryAvailable) {
+        setValue("deliveryType", "delivery");
+      }
+    }, [setValue, isDeliveryAvailable]);
+
+    // If both are disabled, don't render any tabs
+    if (!isPickupAvailable && !isDeliveryAvailable) {
+      return null;
+    }
+
+    // If only Delivery is available, hide Pickup completely
+    if (!isPickupAvailable && isDeliveryAvailable) {
+      return (
+        <div className="w-full bg-secondary/40 dark:bg-input/30 border border-border/70 rounded-md p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-cyellow/10 text-cyellow rounded-md">
+              <Bike className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-semibold text-base text-foreground">
+                  Delivery Order
+                </h3>
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  Available
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+                  ? `Service charge: ${formatCurrency(deliveryServiceCharge)} (Delivered to your door)`
+                  : "Direct delivery to your address"}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // If only Pickup is available, hide Delivery completely
+    if (isPickupAvailable && !isDeliveryAvailable) {
+      return (
+        <div className="w-full bg-secondary/40 dark:bg-input/30 border border-border/70 rounded-md p-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-cyellow/10 text-cyellow rounded-md">
+              <ShoppingBag className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-semibold text-base text-foreground">
+                  Pickup / Collection Order
+                </h3>
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  Available
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {pickupServiceChargeEnabled && pickupServiceCharge > 0
+                  ? `Service charge: ${formatCurrency(pickupServiceCharge)} (Collect in person)`
+                  : "Collect your order directly from the restaurant"}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Both are available - render the selectable tabs!
     return (
       <div className="grid grid-cols-2 gap-4">
         <Button
           type="button"
           variant={deliveryType === "pickup" ? "default" : "secondary"}
           className={cn(
-            "w-full h-12 rounded-sm font-medium",
+            "w-full h-auto py-3 px-4 rounded-md font-medium flex flex-col items-center justify-center gap-1 transition-all",
             deliveryType === "pickup"
-              ? "bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
-              : "bg-muted text-muted-foreground hover:bg-muted/80",
+              ? "bg-cyellow hover:bg-[#a6764b] text-white shadow-sm ring-2 ring-cyellow/30"
+              : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           onClick={handlePickup}
         >
-          Pickup
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="w-4 h-4" />
+            <span className="text-base font-semibold">Pickup</span>
+          </div>
+          <span
+            className={cn(
+              "text-xs font-normal",
+              deliveryType === "pickup"
+                ? "text-white/90"
+                : "text-muted-foreground",
+            )}
+          >
+            {pickupServiceChargeEnabled && pickupServiceCharge > 0
+              ? `+${formatCurrency(pickupServiceCharge)} service fee`
+              : "No service fee"}
+          </span>
         </Button>
+
         <Button
           type="button"
           variant={deliveryType === "delivery" ? "default" : "secondary"}
           className={cn(
-            "w-full h-12 rounded-sm font-medium",
+            "w-full h-auto py-3 px-4 rounded-md font-medium flex flex-col items-center justify-center gap-1 transition-all",
             deliveryType === "delivery"
-              ? "bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
-              : "bg-muted text-muted-foreground hover:bg-muted/80",
+              ? "bg-cyellow hover:bg-[#a6764b] text-white shadow-sm ring-2 ring-cyellow/30"
+              : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
           onClick={handleDelivery}
         >
-          Delivery
+          <div className="flex items-center gap-2">
+            <Bike className="w-4 h-4" />
+            <span className="text-base font-semibold">Delivery</span>
+          </div>
+          <span
+            className={cn(
+              "text-xs font-normal",
+              deliveryType === "delivery"
+                ? "text-white/90"
+                : "text-muted-foreground",
+            )}
+          >
+            {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+              ? `+${formatCurrency(deliveryServiceCharge)} service fee`
+              : "Direct delivery"}
+          </span>
         </Button>
       </div>
     );
@@ -413,12 +640,16 @@ const PaymentDetails = memo(
     setValue,
     deliveryType,
     hasPaymentProvider,
+    showCardPayment = true,
+    showCashPayment = true,
   }: {
     form: any;
     paymentMethod: string;
     setValue: any;
     deliveryType: string;
     hasPaymentProvider?: boolean;
+    showCardPayment?: boolean;
+    showCashPayment?: boolean;
   }) => {
     const handleCardPayment = useCallback(
       () => setValue("paymentMethod", "card"),
@@ -437,9 +668,16 @@ const PaymentDetails = memo(
           </h3>
 
           {/* Payment Methods */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Card Payment - Selected */}
-            {hasPaymentProvider !== false && (
+          <div
+            className={cn(
+              "grid gap-4",
+              showCardPayment && showCashPayment
+                ? "grid-cols-1 sm:grid-cols-2"
+                : "grid-cols-1",
+            )}
+          >
+            {/* Card Payment */}
+            {showCardPayment && (
               <div
                 className={cn(
                   "relative flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
@@ -473,46 +711,47 @@ const PaymentDetails = memo(
               </div>
             )}
 
-            {/* Cash on Delivery */}
-            <div
-              className={cn(
-                "flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
-                paymentMethod === "cash"
-                  ? "border-cyellow dark:bg-input/30 relative"
-                  : "border-input dark:bg-input/30 hover:bg-accent/50",
-              )}
-              onClick={handleCashPayment}
-            >
-              {paymentMethod === "cash" && (
-                <div className="absolute top-3 right-3 text-cyellow">
-                  <CheckCircle2 className="w-5 h-5 fill-cyellow text-white" />
-                </div>
-              )}
-              <Banknote
+            {/* Cash on Delivery / Pickup */}
+            {showCashPayment && (
+              <div
                 className={cn(
-                  "w-8 h-8 mb-2",
+                  "flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
                   paymentMethod === "cash"
-                    ? "text-foreground"
-                    : "text-muted-foreground",
+                    ? "border-cyellow dark:bg-input/30 relative"
+                    : "border-input dark:bg-input/30 hover:bg-accent/50",
                 )}
-              />
-              <span
-                className={cn(
-                  "text-sm font-medium",
-                  paymentMethod === "cash" ? "" : "text-muted-foreground",
-                )}
+                onClick={handleCashPayment}
               >
-                {deliveryType === "pickup" ? (
-                  "Cash"
-                ) : (
-                  <span>
-                    {" "}
-                    Cash on{" "}
-                    {deliveryType === "delivery" ? "Delivery" : "Pickup"}
-                  </span>
+                {paymentMethod === "cash" && (
+                  <div className="absolute top-3 right-3 text-cyellow">
+                    <CheckCircle2 className="w-5 h-5 fill-cyellow text-white" />
+                  </div>
                 )}
-              </span>
-            </div>
+                <Banknote
+                  className={cn(
+                    "w-8 h-8 mb-2",
+                    paymentMethod === "cash"
+                      ? "text-foreground"
+                      : "text-muted-foreground",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "text-sm font-medium",
+                    paymentMethod === "cash" ? "" : "text-muted-foreground",
+                  )}
+                >
+                  {deliveryType === "pickup" ? (
+                    "Cash"
+                  ) : (
+                    <span>
+                      Cash on{" "}
+                      {deliveryType === "delivery" ? "Delivery" : "Pickup"}
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -548,7 +787,7 @@ const OrderSummarySkeleton = memo(() => {
   return (
     <div className="bg-card dark:bg-cblack rounded-lg overflow-hidden shadow-sm border border-border flex-1 h-fit">
       {/* Skeleton Header */}
-      <div className="bg-card border-b border-border/50 p-6">
+      <div className="bg-[#1A2433] p-6">
         <Skeleton className="h-6 w-1/2 mb-2 bg-white/20" />
         <Skeleton className="h-4 w-1/4 bg-white/20" />
       </div>
@@ -603,8 +842,11 @@ export default function Checkout() {
   const reservationKey = searchParams.get("key");
   const hasReservationParams = Boolean(reservationId && reservationKey);
   const [discount, setDiscount] = useState<number>(0);
+  const [discountQuote, setDiscountQuote] =
+    useState<DiscountCalculationQuote | null>(null);
   const [voucherCode, setVoucherCode] = useState<string>("");
   const [appliedVoucher, setAppliedVoucher] = useState<string | null>(null);
+  const [applyingDiscount, setApplyingDiscount] = useState(false);
   const [autoDiscountOffer, setAutoDiscountOffer] = useState<any>(null);
 
   useEffect(() => {
@@ -623,15 +865,50 @@ export default function Checkout() {
     fetchOffer();
   }, [type]);
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
-  const [deliveryCharge, setDeliveryCharge] = useState<number>(0);
+  const [deliveryQuote, setDeliveryQuote] = useState<DeliveryChargeQuote | null>(
+    null,
+  );
   const [deliveryChargeError, setDeliveryChargeError] = useState<string>("");
   const [isDeliveryChargeLoading, setIsDeliveryChargeLoading] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [placedOrderData, setPlacedOrderData] = useState<any>(null);
+  const isOrderPlacedRef = useRef(false);
   const { items: cartItems } = useSelector((state: any) => state.cart);
   const { data: reservationData, loading: reservationLoading } = useSelector(
     (state: any) => state.reservationDetails,
   );
-  const { restaurantSettings } = useSelector((state: any) => state.allSettings);
+  const { config, restaurantSettings } = useSelector(
+    (state: any) => state.allSettings,
+  );
+  const setting = config?.setting;
   const hasPaymentProvider = restaurantSettings?.has_payment_provider !== false;
+
+  useEffect(() => {
+    dispatch(fetchWebsiteConfig() as any);
+  }, [dispatch]);
+
+  const isTruthy = (val: any) =>
+    val === true || val === 1 || val === "1" || val === "true";
+
+  const isOnlineOrderDisabled = isTruthy(setting?.temporary_disable);
+  const isPickupAvailable =
+    !isOnlineOrderDisabled &&
+    isTruthy(setting?.pickup_enabled) &&
+    !isTruthy(setting?.temporary_pickup_disable);
+  const isDeliveryAvailable =
+    !isOnlineOrderDisabled &&
+    isTruthy(setting?.delivery_enabled) &&
+    !isTruthy(setting?.temporary_delivery_disable);
+  const isAnyOrderingAvailable = isPickupAvailable || isDeliveryAvailable;
+
+  const pickupServiceCharge = Number(setting?.pickup_service_charge || 0);
+  const deliveryServiceCharge = Number(setting?.delivery_service_charge || 0);
+  const pickupServiceChargeEnabled = isTruthy(
+    setting?.pickup_service_charge_enabled,
+  );
+  const deliveryServiceChargeEnabled = isTruthy(
+    setting?.delivery_service_charge_enabled,
+  );
 
   const isReservationDataReady =
     hasReservationParams &&
@@ -711,12 +988,101 @@ export default function Checkout() {
   const deliveryType = watch("deliveryType");
   const paymentMethod = watch("paymentMethod");
 
+  const paymentOption = (
+    deliveryType === "delivery"
+      ? setting?.delivery_payment_option
+      : setting?.pickup_payment_option
+  )
+    ?.trim()
+    .toLowerCase() || "card_cash";
+
+  const isCardAllowedBySetting =
+    paymentOption === "card_only" || paymentOption === "card_cash";
+  const isCashAllowedBySetting =
+    paymentOption === "cash_only" || paymentOption === "card_cash";
+
+  const canShowCard = isCardAllowedBySetting;
+  const canShowCash = isCashAllowedBySetting;
+
+  useEffect(() => {
+    if (!canShowCard && paymentMethod === "card" && canShowCash) {
+      setValue("paymentMethod", "cash");
+    } else if (!canShowCash && paymentMethod === "cash" && canShowCard) {
+      setValue("paymentMethod", "card");
+    }
+  }, [canShowCard, canShowCash, paymentMethod, setValue]);
+
   useEffect(() => {
     setCheckoutStep(1);
-    if (!hasPaymentProvider && paymentMethod === "card") {
-      setValue("paymentMethod", "cash");
+    setDiscountQuote(null);
+    setDiscount(0);
+    setAppliedVoucher(null);
+  }, [deliveryType]);
+
+  useEffect(() => {
+    if (!setting) return;
+    if (!isDeliveryAvailable && isPickupAvailable && deliveryType === "delivery") {
+      setValue("deliveryType", "pickup");
+    } else if (!isPickupAvailable && isDeliveryAvailable && deliveryType === "pickup") {
+      setValue("deliveryType", "delivery");
     }
-  }, [deliveryType, hasPaymentProvider, paymentMethod, setValue]);
+  }, [isDeliveryAvailable, isPickupAvailable, deliveryType, setValue, setting]);
+
+  const deliveryCharge = useMemo(() => {
+    if (deliveryType !== "delivery") return 0;
+    if (
+      discountQuote &&
+      discountQuote.delivery_fee !== undefined &&
+      discountQuote.delivery_fee !== null
+    ) {
+      const fee = Number(discountQuote.delivery_fee);
+      return Number.isFinite(fee) ? fee : 0;
+    }
+    if (!deliveryQuote) return 0;
+    const fee = Number(deliveryQuote.delivery_fee ?? 0);
+    return Number.isFinite(fee) ? fee : 0;
+  }, [deliveryType, deliveryQuote, discountQuote]);
+
+  const effectiveServiceCharge = useMemo(() => {
+    if (
+      discountQuote &&
+      discountQuote.service_charge !== undefined &&
+      discountQuote.service_charge !== null
+    ) {
+      const apiServiceCharge = Number(discountQuote.service_charge);
+      return Number.isFinite(apiServiceCharge) && apiServiceCharge > 0
+        ? apiServiceCharge
+        : 0;
+    }
+    if (deliveryType === "pickup") {
+      return pickupServiceChargeEnabled && pickupServiceCharge > 0
+        ? pickupServiceCharge
+        : 0;
+    } else if (deliveryType === "delivery") {
+      if (
+        deliveryQuote &&
+        deliveryQuote.service_charge !== undefined &&
+        deliveryQuote.service_charge !== null
+      ) {
+        const apiServiceCharge = Number(deliveryQuote.service_charge);
+        return Number.isFinite(apiServiceCharge) && apiServiceCharge > 0
+          ? apiServiceCharge
+          : 0;
+      }
+      return deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+        ? deliveryServiceCharge
+        : 0;
+    }
+    return 0;
+  }, [
+    deliveryType,
+    deliveryQuote,
+    discountQuote,
+    pickupServiceChargeEnabled,
+    pickupServiceCharge,
+    deliveryServiceChargeEnabled,
+    deliveryServiceCharge,
+  ]);
 
   const [vatData, setVatData] = useState<{
     is_vat_enabled: boolean;
@@ -741,12 +1107,21 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
+    if (isOrderPlacedRef.current || showSuccessModal || placedOrderData) {
+      return;
+    }
     if (filteredCartItems.length === 0) {
       router.push("/menu");
       return;
     }
     fetchVatRates();
-  }, [filteredCartItems.length, router, fetchVatRates]);
+  }, [
+    filteredCartItems.length,
+    router,
+    fetchVatRates,
+    showSuccessModal,
+    placedOrderData,
+  ]);
 
   const totalPrice = useMemo(() => {
     return filteredCartItems.reduce((total: number, item: any) => {
@@ -857,7 +1232,118 @@ export default function Checkout() {
     return 0;
   }, [appliedVoucher, autoDiscountOffer, totalPrice, type]);
 
-  const effectiveDiscount = appliedVoucher ? discount : autoDiscountAmount;
+  const onlineDiscountAmount = appliedVoucher
+    ? Number(discountQuote?.online_discount_amount || 0)
+    : 0;
+  const appliedDiscountAmount = appliedVoucher ? discount : autoDiscountAmount;
+  const effectiveDiscount = appliedVoucher
+    ? parseFloat(
+        (Number(appliedDiscountAmount || 0) + onlineDiscountAmount).toFixed(2),
+      )
+    : autoDiscountAmount;
+
+  // Use backend-calculated quote values (discountQuote > deliveryQuote > frontend fallback)
+  const effectiveVatBreakdown = useMemo(() => {
+    const activeQuote =
+      deliveryType === "delivery"
+        ? discountQuote || deliveryQuote
+        : null;
+
+    let base = vatBreakdown;
+    if (activeQuote) {
+      // Delivery path: keep API quote behavior unchanged
+      const apiOrderTotal = Number(
+        activeQuote.order_total ?? deliveryQuote?.order_total ?? totalPrice,
+      );
+      const safeSubtotal = Number.isFinite(apiOrderTotal)
+        ? parseFloat(apiOrderTotal.toFixed(2))
+        : parseFloat(totalPrice.toFixed(2));
+      const apiVat = Number(
+        activeQuote.total_vat ?? deliveryQuote?.total_vat ?? 0,
+      );
+      const safeVat = Number.isFinite(apiVat)
+        ? parseFloat(apiVat.toFixed(2))
+        : 0;
+      const apiVatType = (
+        activeQuote.vat_type ||
+        deliveryQuote?.vat_type ||
+        "inclusive"
+      )
+        .trim()
+        .toLowerCase();
+      const finalTotal =
+        apiVatType === "exclusive"
+          ? parseFloat((safeSubtotal + safeVat).toFixed(2))
+          : safeSubtotal;
+
+      base = {
+        subtotal: safeSubtotal,
+        totalVatAmount: safeVat,
+        finalTotal,
+      };
+    } else if (discountQuote && deliveryType === "pickup") {
+      const apiOrderTotal = Number(discountQuote.order_total ?? totalPrice);
+      const safeSubtotal = Number.isFinite(apiOrderTotal)
+        ? parseFloat(apiOrderTotal.toFixed(2))
+        : parseFloat(totalPrice.toFixed(2));
+      base = {
+        subtotal: safeSubtotal,
+        totalVatAmount: Number(discountQuote.total_vat ?? 0),
+        finalTotal:
+          String(discountQuote.vat_type || "")
+            .trim()
+            .toLowerCase() === "exclusive"
+            ? parseFloat(
+                (
+                  safeSubtotal + Number(discountQuote.total_vat ?? 0)
+                ).toFixed(2),
+              )
+            : safeSubtotal,
+      };
+    }
+
+    // Pickup: VAT on (subtotal + online ordering fee - discount)
+    return applyPickupServiceChargeVat(base, {
+      deliveryType,
+      serviceCharge: effectiveServiceCharge,
+      discount: effectiveDiscount,
+      isVatEnabled: vatData.is_vat_enabled,
+      items: filteredCartItems,
+    });
+  }, [
+    deliveryType,
+    deliveryQuote,
+    discountQuote,
+    effectiveDiscount,
+    effectiveServiceCharge,
+    filteredCartItems,
+    totalPrice,
+    vatBreakdown,
+    vatData.is_vat_enabled,
+  ]);
+
+  const effectiveVatData = useMemo(() => {
+    const activeQuote = discountQuote || (deliveryType === "delivery" ? deliveryQuote : null);
+    if (activeQuote) {
+      const apiVat = Number(
+        activeQuote.total_vat ?? deliveryQuote?.total_vat ?? 0,
+      );
+      return {
+        is_vat_enabled:
+          (Number.isFinite(apiVat) && apiVat > 0) || vatData.is_vat_enabled,
+        type: (
+          activeQuote.vat_type ||
+          deliveryQuote?.vat_type ||
+          vatData.type ||
+          "inclusive"
+        )
+          .trim()
+          .toLowerCase(),
+      };
+    }
+
+    return vatData;
+  }, [deliveryType, deliveryQuote, discountQuote, vatData]);
 
 
   console.log(filteredCartItems);
@@ -931,16 +1417,55 @@ export default function Checkout() {
       const customer: Record<string, any> = {
         full_name: values.fullName,
         number: values.phone,
+        email: values.email,
       };
 
-      if (values.email) {
-        customer.email = values.email;
-      }
+      const isDelivery = values.deliveryType === "delivery";
+      const appliedDeliveryFee = isDelivery ? deliveryCharge : 0;
+      const appliedDeliveryTotal = isDelivery
+        ? Number(
+            discountQuote?.delivery_total ??
+              deliveryQuote?.delivery_total ??
+              appliedDeliveryFee + effectiveServiceCharge,
+          )
+        : 0;
+      const appliedDistanceMiles = isDelivery
+        ? Number(deliveryQuote?.distance_miles ?? 0)
+        : 0;
+      const orderSubTotal = parseFloat(
+        Number(effectiveVatBreakdown?.subtotal ?? totalPrice ?? 0).toFixed(2),
+      );
+      const orderTotalVat = parseFloat(
+        Number(effectiveVatBreakdown?.totalVatAmount ?? 0).toFixed(2),
+      );
+      const orderPayableTotal =
+        discountQuote?.grand_total !== undefined &&
+        discountQuote?.grand_total !== null &&
+        Number.isFinite(Number(discountQuote.grand_total))
+          ? parseFloat(Math.max(0, Number(discountQuote.grand_total)).toFixed(2))
+          : parseFloat(
+              Math.max(
+                0,
+                (effectiveVatBreakdown?.finalTotal || 0) -
+                  effectiveDiscount +
+                  appliedDeliveryFee +
+                  effectiveServiceCharge,
+              ).toFixed(2),
+            );
 
       const payload: any = {
         items: itemsPayload,
         loyalty_discount_code: appliedVoucher,
         OrderType: values.deliveryType,
+        sub_total: orderSubTotal,
+        total_vat: orderTotalVat,
+        vat_type: effectiveVatData?.type || "inclusive",
+        delivery_fee: appliedDeliveryFee,
+        service_charge: effectiveServiceCharge,
+        delivery_total: appliedDeliveryTotal,
+        distance_miles: appliedDistanceMiles,
+        discount_amount: parseFloat(Number(appliedDiscountAmount || 0).toFixed(2)),
+        total: orderPayableTotal,
         source: typeof window !== "undefined" && localStorage.getItem("order_source") ? localStorage.getItem("order_source") : "website",
         stage: values.preOrder ? "pre_order" : "pending",
         customer,
@@ -950,19 +1475,17 @@ export default function Checkout() {
             : values.paymentMethod === "card"
               ? "card"
               : "cash_on_delivery",
-      };
-
-      if (values.deliveryType === "delivery") {
-        payload.delivery = {
-          door_no: values.doorNo,
-          postal_code: values.postcode,
-          address: values.addr1,
-          address_line_1: values.addr1,
+        // Address goes for both delivery and pickup; only delivery validates it as required
+        delivery: {
+          door_no: values.doorNo || "",
+          postal_code: values.postcode || "",
+          address: values.addr1 || "",
+          address_line_1: values.addr1 || "",
           city: "",
           state: "",
           deliveryNote: values.deliveryNote || "",
-        };
-      }
+        },
+      };
 
       if (values.preOrder) {
         payload.pre_order_date_and_time =
@@ -988,15 +1511,19 @@ export default function Checkout() {
           toast.info("Payment gateway opened. Please complete your payment.");
           removeFilteredItemsFromCart();
           setAppliedVoucher(null);
+          setDiscountQuote(null);
           localStorage.removeItem("order_source");
           return;
         }
 
+        isOrderPlacedRef.current = true;
+        setPlacedOrderData(orderData);
+        setShowSuccessModal(true);
         toast.success("Order placed successfully!");
         removeFilteredItemsFromCart();
         setAppliedVoucher(null);
+        setDiscountQuote(null);
         localStorage.removeItem("order_source");
-        router.push("/menu");
       } else {
         const errorMessage =
           (res.payload as string) ||
@@ -1012,6 +1539,14 @@ export default function Checkout() {
       dispatch,
       router,
       appliedVoucher,
+      deliveryCharge,
+      deliveryQuote,
+      discountQuote,
+      effectiveDiscount,
+      effectiveServiceCharge,
+      effectiveVatBreakdown,
+      effectiveVatData,
+      totalPrice,
       removeFilteredItemsFromCart,
       reservationId,
       reservationKey,
@@ -1066,11 +1601,13 @@ export default function Checkout() {
         return;
       }
 
+      isOrderPlacedRef.current = true;
+      setPlacedOrderData(orderData);
+      setShowSuccessModal(true);
       toast.success("Order confirmed successfully!");
       removeFilteredItemsFromCart();
       setAppliedVoucher(null);
       localStorage.removeItem("order_source");
-      router.push("/menu");
     } else {
       const errorMessage =
         (res.payload as string) ||
@@ -1094,25 +1631,66 @@ export default function Checkout() {
   const handleGoBack = useCallback(() => router.back(), [router]);
 
   const applyDiscount = useCallback(async () => {
+    if (applyingDiscount) return;
+    const trimmedVoucherCode = voucherCode.trim();
+    setApplyingDiscount(true);
+    const isDelivery = deliveryType === "delivery";
+    const appliedDeliveryFee = isDelivery ? deliveryCharge : 0;
     const payload = {
-      loyalty_discount_code: voucherCode,
+      loyalty_discount_code: trimmedVoucherCode,
       order_types: deliveryType,
-      sub_total: vatBreakdown?.subtotal,
+      sub_total: parseFloat(
+        Number(deliveryQuote?.order_total ?? totalPrice ?? 0).toFixed(2),
+      ),
+      delivery_fee: appliedDeliveryFee,
+      service_charge: effectiveServiceCharge,
+      total_vat: parseFloat(
+        Number(deliveryQuote?.total_vat ?? effectiveVatBreakdown?.totalVatAmount ?? 0).toFixed(2),
+      ),
+      vat_type: deliveryQuote?.vat_type || effectiveVatData?.type || "inclusive",
+      delivery_total: isDelivery
+        ? Number(
+            deliveryQuote?.delivery_total ??
+              appliedDeliveryFee + effectiveServiceCharge,
+          )
+        : 0,
+      distance_miles: isDelivery
+        ? Number(deliveryQuote?.distance_miles ?? 0)
+        : 0,
+      postcode: isDelivery
+        ? deliveryQuote?.postcode || form.getValues("postcode") || ""
+        : "",
+      items: itemsPayload,
     };
     try {
       const res = await getDiscount(payload);
       if (res?.status === "success") {
-        toast.success("Discount applied successfully!");
-        setDiscount(res?.data?.discount_amount || 0);
-        setAppliedVoucher(voucherCode || null);
+        toast.success(res?.message || "Discount applied successfully!");
+        setDiscountQuote(res?.data || null);
+        setDiscount(Number(res?.data?.discount_amount || 0));
+        setAppliedVoucher(trimmedVoucherCode || null);
       } else {
         toast.error(res?.message || "Failed to apply discount");
       }
     } catch (error) {
       console.error("Error applying discount:", error);
       toast.error("An error occurred while applying the discount");
+    } finally {
+      setApplyingDiscount(false);
     }
-  }, [deliveryType, vatBreakdown?.subtotal, voucherCode]);
+  }, [
+    applyingDiscount,
+    deliveryCharge,
+    deliveryQuote,
+    deliveryType,
+    effectiveServiceCharge,
+    effectiveVatBreakdown?.totalVatAmount,
+    effectiveVatData?.type,
+    form,
+    itemsPayload,
+    totalPrice,
+    voucherCode,
+  ]);
 
   const fetchDeliveryCharge = useCallback(
     async (postcodeValue: string) => {
@@ -1120,13 +1698,13 @@ export default function Checkout() {
         .trim()
         .toUpperCase()
         .replace(/\s+/g, "");
-      const subtotal = Math.max(
+      const rawOrderTotal = Math.max(
         0,
-        parseFloat((vatBreakdown?.subtotal || 0).toFixed(2)),
+        parseFloat((totalPrice || 0).toFixed(2)),
       );
 
       if (!normalizedPostcode) {
-        setDeliveryCharge(0);
+        setDeliveryQuote(null);
         return false;
       }
 
@@ -1134,42 +1712,88 @@ export default function Checkout() {
       setDeliveryChargeError("");
 
       try {
-        const data = await getDeliveryCharge({
+        const res = await getDeliveryCharge({
           postcode: normalizedPostcode,
-          order_total: subtotal.toFixed(2),
+          order_total: rawOrderTotal.toFixed(2),
+          items: itemsPayload,
         });
 
-        if (data?.status === "failure") {
+        if (res?.status === "failure" || !res?.data) {
           const message =
-            data?.message ||
-            data?.errors?.postcode?.[0] ||
+            res?.message ||
+            res?.errors?.postcode?.[0] ||
             "Delivery is not available for this postcode";
-          setDeliveryCharge(0);
+          setDeliveryQuote(null);
           setDeliveryChargeError(message);
           return false;
         }
 
-        const quote = Number(
-          data?.data?.delivery_fee ??
-            data?.data?.delivery ??
-            data?.data?.delivery_charge ??
-            0,
-        );
-        setDeliveryCharge(Number.isFinite(quote) ? quote : 0);
+        const quoteData = res.data;
+
+        if (quoteData.deliverable === false) {
+          const message =
+            quoteData.message ||
+            quoteData.reason ||
+            res?.message ||
+            "Delivery is not available for this postcode";
+          setDeliveryQuote(null);
+          setDeliveryChargeError(message);
+          return false;
+        }
+
+        const minOrder = Number(quoteData.minimum_order ?? 0);
+        const maxOrder = Number(quoteData.maximum_order ?? 0);
+        const quoteOrderTotal = Number(quoteData.order_total ?? rawOrderTotal);
+
+        if (Number.isFinite(minOrder) && minOrder > 0 && quoteOrderTotal < minOrder) {
+          setDeliveryQuote(null);
+          setDeliveryChargeError(
+            `Minimum order for delivery to ${normalizedPostcode} is ${formatCurrency(minOrder)}.`,
+          );
+          return false;
+        }
+
+        if (Number.isFinite(maxOrder) && maxOrder > 0 && quoteOrderTotal > maxOrder) {
+          setDeliveryQuote(null);
+          setDeliveryChargeError(
+            `Maximum order for delivery to ${normalizedPostcode} is ${formatCurrency(maxOrder)}.`,
+          );
+          return false;
+        }
+
+        setDeliveryQuote(quoteData);
+        setDiscountQuote(null);
+        setDiscount(0);
+        setAppliedVoucher(null);
         return true;
       } catch (error: any) {
         const message = error?.message || "Failed to fetch delivery charge";
-        setDeliveryCharge(0);
+        setDeliveryQuote(null);
         setDeliveryChargeError(message);
         return false;
       } finally {
         setIsDeliveryChargeLoading(false);
       }
     },
-    [vatBreakdown?.subtotal],
+    [totalPrice, itemsPayload],
   );
 
   const handleContinue = useCallback(async () => {
+    if (!isAnyOrderingAvailable) {
+      toast.error("Online ordering is currently unavailable.");
+      return;
+    }
+
+    if (deliveryType === "delivery" && !isDeliveryAvailable) {
+      toast.error("Delivery is currently unavailable. Please choose Pickup.");
+      return;
+    }
+
+    if (deliveryType === "pickup" && !isPickupAvailable) {
+      toast.error("Pickup is currently unavailable. Please choose Delivery.");
+      return;
+    }
+
     const fieldsToValidate = ["fullName", "phone", "email"];
 
     if (deliveryType === "delivery") {
@@ -1195,33 +1819,60 @@ export default function Checkout() {
     if (isValid) {
       setCheckoutStep(2);
     }
-  }, [deliveryType, fetchDeliveryCharge, form]);
+  }, [
+    deliveryType,
+    fetchDeliveryCharge,
+    form,
+    isAnyOrderingAvailable,
+    isDeliveryAvailable,
+    isPickupAvailable,
+  ]);
 
   const handleBackToDetails = useCallback(() => {
     setCheckoutStep(1);
+    setDiscountQuote(null);
+    setDiscount(0);
+    setAppliedVoucher(null);
   }, []);
 
   useEffect(() => {
     if (checkoutStep !== 2) {
       if (deliveryType === "delivery") {
         setDeliveryChargeError("");
+      } else {
+        setDeliveryQuote(null);
       }
       return;
     }
     if (deliveryType !== "delivery") {
-      setDeliveryCharge(0);
+      setDeliveryQuote(null);
       setDeliveryChargeError("");
     }
   }, [checkoutStep, deliveryType]);
 
   const checkoutPayableAmount = useMemo(() => {
+    if (
+      discountQuote?.grand_total !== undefined &&
+      discountQuote?.grand_total !== null &&
+      Number.isFinite(Number(discountQuote.grand_total))
+    ) {
+      return Math.max(0, Number(discountQuote.grand_total));
+    }
     return Math.max(
       0,
-      (vatBreakdown?.finalTotal || 0) -
+      (effectiveVatBreakdown?.finalTotal || 0) -
         effectiveDiscount +
-        (deliveryType === "delivery" ? deliveryCharge : 0),
+        (deliveryType === "delivery" ? deliveryCharge : 0) +
+        effectiveServiceCharge,
     );
-  }, [deliveryCharge, deliveryType, effectiveDiscount, vatBreakdown?.finalTotal]);
+  }, [
+    deliveryCharge,
+    deliveryType,
+    discountQuote?.grand_total,
+    effectiveDiscount,
+    effectiveServiceCharge,
+    effectiveVatBreakdown?.finalTotal,
+  ]);
 
   return (
     <div className="min-h-screen mt-24 bg-background text-foreground font-sans py-8 px-4 md:px-8 lg:px-12">
@@ -1246,9 +1897,40 @@ export default function Checkout() {
               <div className="max-w-4xl mx-auto space-y-8">
                 {checkoutStep === 1 ? (
                   <>
+                    {setting && !isAnyOrderingAvailable && (
+                      <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg p-5 flex items-start gap-3.5">
+                        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                        <div>
+                          <h4 className="font-semibold text-base mb-1">
+                            Online Ordering Currently Unavailable
+                          </h4>
+                          <p className="text-sm opacity-90">
+                            We are not accepting pickup or delivery orders right now. Please check back later or contact the restaurant.
+                          </p>
+                          {setting?.restaurant?.phone && (
+                            <p className="text-sm mt-2 font-medium">
+                              Call us:{" "}
+                              <a
+                                href={`tel:${setting.restaurant.phone}`}
+                                className="underline hover:opacity-80"
+                              >
+                                {setting.restaurant.phone}
+                              </a>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <DeliveryTypeTabs
                       deliveryType={deliveryType}
                       setValue={setValue}
+                      isPickupAvailable={isPickupAvailable}
+                      isDeliveryAvailable={isDeliveryAvailable}
+                      pickupServiceCharge={pickupServiceCharge}
+                      deliveryServiceCharge={deliveryServiceCharge}
+                      pickupServiceChargeEnabled={pickupServiceChargeEnabled}
+                      deliveryServiceChargeEnabled={deliveryServiceChargeEnabled}
                     />
 
                     <Card className="shadow-none">
@@ -1362,6 +2044,7 @@ export default function Checkout() {
                                 <FormItem>
                                   <FormLabel className="text-muted-foreground font-normal">
                                     Email address
+                                    <span className="text-red-500">*</span>
                                   </FormLabel>
                                   <FormControl>
                                     <Input
@@ -1401,55 +2084,55 @@ export default function Checkout() {
                             />
                           </div>
 
-                          {deliveryType === "delivery" && (
-                            <>
-                              <div className="space-y-2">
-                                <FormField
-                                  control={form.control}
-                                  name="doorNo"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel className="text-muted-foreground font-normal">
-                                        Door No
-                                        <span className="text-red-500">*</span>
-                                      </FormLabel>
-                                      <FormControl>
-                                        <Input
-                                          placeholder="Enter door no"
-                                          className="h-11"
-                                          {...field}
-                                        />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                              </div>
+                          <div className="space-y-2">
+                            <FormField
+                              control={form.control}
+                              name="doorNo"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-muted-foreground font-normal">
+                                    Door No
+                                    {deliveryType === "delivery" && (
+                                      <span className="text-red-500">*</span>
+                                    )}
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      placeholder="Enter door no"
+                                      className="h-11"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
 
-                              <div className="space-y-2 md:col-span-2">
-                                <FormField
-                                  control={form.control}
-                                  name="addr1"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel className="text-muted-foreground font-normal">
-                                        Address
-                                        <span className="text-red-500">*</span>
-                                      </FormLabel>
-                                      <FormControl>
-                                        <Input
-                                          placeholder="Enter address"
-                                          className="h-11"
-                                          {...field}
-                                        />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                              </div>
-                            </>
-                          )}
+                          <div className="space-y-2 md:col-span-2">
+                            <FormField
+                              control={form.control}
+                              name="addr1"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-muted-foreground font-normal">
+                                    Address
+                                    {deliveryType === "delivery" && (
+                                      <span className="text-red-500">*</span>
+                                    )}
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      placeholder="Enter address"
+                                      className="h-11"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
@@ -1464,8 +2147,8 @@ export default function Checkout() {
                       <Button
                         type="button"
                         onClick={handleContinue}
-                        disabled={isDeliveryChargeLoading}
-                        className="w-full sm:w-48 h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold text-lg font-medium rounded-md"
+                        disabled={isDeliveryChargeLoading || (setting && !isAnyOrderingAvailable)}
+                        className="w-full sm:w-48 h-12 bg-cyellow hover:bg-[#a6764b] text-white text-lg font-medium rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {isDeliveryChargeLoading ? "Checking..." : "Continue"}
                       </Button>
@@ -1485,11 +2168,11 @@ export default function Checkout() {
 
                     <OrderSummary
                       cartItems={filteredCartItems}
-                      vatBreakdown={vatBreakdown}
-                      vatData={vatData}
+                      vatBreakdown={effectiveVatBreakdown}
+                      vatData={effectiveVatData}
                       paymentMethod={paymentMethod}
                       loading={loading}
-                      discount={effectiveDiscount}
+                      discount={appliedDiscountAmount}
                       onApplyDiscount={applyDiscount}
                       voucherCode={voucherCode}
                       onVoucherChange={setVoucherCode}
@@ -1497,9 +2180,16 @@ export default function Checkout() {
                       showDiscount={true}
                       showDeliveryCharge={deliveryType === "delivery"}
                       deliveryCharge={deliveryCharge}
+                      deliveryQuote={deliveryQuote}
+                      grandTotalOverride={discountQuote?.grand_total ?? null}
+                      serviceCharge={effectiveServiceCharge}
+                      showServiceCharge={effectiveServiceCharge > 0}
+                      deliveryType={deliveryType}
                       showPayButton={false}
                       appliedVoucher={appliedVoucher}
                       discountName={autoDiscountOffer?.name}
+                      onlineDiscountAmount={onlineDiscountAmount}
+                      applyingDiscount={applyingDiscount}
                     />
 
                     <PaymentDetails
@@ -1508,16 +2198,18 @@ export default function Checkout() {
                       deliveryType={deliveryType}
                       setValue={setValue}
                       hasPaymentProvider={hasPaymentProvider}
+                      showCardPayment={canShowCard}
+                      showCashPayment={canShowCash}
                     />
 
                     <Button
                       type="submit"
                       disabled={loading}
-                      className="w-full h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold text-lg font-medium rounded-md"
+                      className="w-full h-12 bg-cyellow hover:bg-[#a6764b] text-white text-lg font-medium rounded-md"
                     >
                       {paymentMethod === "card"
-                        ? `Pay £ ${checkoutPayableAmount.toFixed(2)}`
-                        : "Place Order"}
+                        ? `Pay ${formatCurrency(checkoutPayableAmount)}`
+                        : `Place Order • ${formatCurrency(checkoutPayableAmount)}`}
                     </Button>
                   </>
                 )}
@@ -1593,7 +2285,7 @@ export default function Checkout() {
                         vatData={vatData}
                         paymentMethod={paymentMethod}
                         loading={loading}
-                        discount={effectiveDiscount}
+                        discount={appliedDiscountAmount}
                         onApplyDiscount={applyDiscount}
                         voucherCode={voucherCode}
                         onVoucherChange={setVoucherCode}
@@ -1607,32 +2299,51 @@ export default function Checkout() {
                         onConfirm={handleConfirmReservation}
                         appliedVoucher={appliedVoucher}
                         discountName={autoDiscountOffer?.name}
+                        onlineDiscountAmount={onlineDiscountAmount}
+                        applyingDiscount={applyingDiscount}
                       />
                     </div>
                   </>
                 ) : (
                   <OrderSummary
                     cartItems={filteredCartItems}
-                    vatBreakdown={vatBreakdown}
-                    vatData={vatData}
+                    vatBreakdown={effectiveVatBreakdown}
+                    vatData={effectiveVatData}
                     paymentMethod={paymentMethod}
                     loading={loading}
-                    discount={effectiveDiscount}
+                    discount={appliedDiscountAmount}
                     onApplyDiscount={applyDiscount}
                     voucherCode={voucherCode}
                     onVoucherChange={setVoucherCode}
                     showVoucher={!isReservationDataReady}
                     showDiscount={!isReservationDataReady}
-                    showDeliveryCharge={!isReservationDataReady}
+                    showDeliveryCharge={!isReservationDataReady && deliveryType === "delivery"}
+                    deliveryCharge={deliveryCharge}
+                    deliveryQuote={deliveryQuote}
+                    serviceCharge={effectiveServiceCharge}
+                    showServiceCharge={effectiveServiceCharge > 0}
+                    deliveryType={deliveryType}
                     showPayButton={!isReservationDataReady}
                     appliedVoucher={appliedVoucher}
                     discountName={autoDiscountOffer?.name}
+                    onlineDiscountAmount={onlineDiscountAmount}
+                    applyingDiscount={applyingDiscount}
                   />
                 )}
               </div>
             )}
           </form>
         </Form>
+
+        <OrderSuccessModal
+          isOpen={showSuccessModal}
+          orderData={placedOrderData}
+          onClose={() => {
+            setShowSuccessModal(false);
+            setPlacedOrderData(null);
+            router.push("/menu");
+          }}
+        />
       </div>
     </div>
   );

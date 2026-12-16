@@ -74,7 +74,7 @@ export default function PaymentCallbackPage() {
           {/* Home Button */}
           <Button
             asChild
-            className="w-full bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
+            className="w-full bg-cyellow hover:bg-[#a6764b] text-white"
           >
             <Link href="/" className="flex items-center justify-center gap-2">
               <CheckCircle2 className="w-4 h-4" />

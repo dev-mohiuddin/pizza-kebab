@@ -1,17 +1,55 @@
+export interface DeliveryChargeQuote {
+  restaurant_id: number;
+  postcode: string;
+  order_total: number;
+  deliverable: boolean;
+  reason: string | null;
+  message: string | null;
+  delivery_fee: number;
+  total_vat: number;
+  vat_type: "inclusive" | "exclusive" | string;
+  service_charge: number;
+  delivery_total: number;
+  grand_total?: number;
+  distance_miles: number;
+  minimum_order: number;
+  maximum_order: number;
+  payment_methods: string[];
+}
+
+export interface DeliveryChargeResponse {
+  status: "success" | "failure" | string;
+  message?: string;
+  data?: DeliveryChargeQuote;
+  errors?: Record<string, string[]>;
+}
+
 export const getDeliveryCharge = async (data: {
   postcode: string;
   order_total: number | string;
-}) => {
-  const params = new URLSearchParams({
-    postcode: data.postcode || "",
-    order_total: data.order_total?.toString() || "",
-  }).toString();
-
-  const response = await fetch(`/api/delivery-charge?${params}`, {
-    method: "GET",
+  items?: any[];
+}): Promise<DeliveryChargeResponse> => {
+  const response = await fetch(`/api/delivery-charge`, {
+    method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
     cache: "no-store",
   });
 
-  return response.json();
+  const text = await response.text();
+  if (!text) {
+    return {
+      status: "failure",
+      message: `Empty response (${response.status})`,
+    };
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      status: "failure",
+      message: `Invalid JSON response (${response.status})`,
+    };
+  }
 };

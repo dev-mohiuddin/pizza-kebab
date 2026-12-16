@@ -11,6 +11,7 @@ import { GlobalPopups } from "@/components/utility/global-popups";
 import { SettingsInitializer } from "@/components/utility/settings-initializer";
 import { SettingsHydrator } from "@/components/utility/settings-hydrator";
 import { CartAnimationProvider } from "@/providers/cart-animation-provider";
+import { fetchAllSettings } from "@/lib/api/server-settings";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,11 +23,15 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Authentic Wood-Fired Pizza & Sizzling Kebabs | Online Ordering",
-  description:
-    "Order delicious artisan pizzas and flame-grilled kebabs online. Fresh ingredients, authentic spices, and fast doorstep delivery.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const favIcon = await fetchAllSettings().then((c) => c?.setting?.fav_icon).catch(() => undefined);
+  return {
+    title: "Authentic Wood-Fired Pizza & Sizzling Kebabs | Online Ordering",
+    description:
+      "Order delicious artisan pizzas and flame-grilled kebabs online. Fresh ingredients, authentic spices, and fast doorstep delivery.",
+    ...(favIcon ? { icons: { icon: favIcon, shortcut: favIcon, apple: favIcon } } : {}),
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

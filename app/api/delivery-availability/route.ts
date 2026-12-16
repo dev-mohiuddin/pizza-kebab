@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
   }
 
   const restaurantId =
-    searchParams.get("restaurantId") || process.env.RESTAURANT_ID || "1";
+    searchParams.get("restaurantId") ||
+    process.env.NEXT_PUBLIC_RESTAURANT_ID ||
+    "1";
   const normalizedPostcode = postcode.trim().toUpperCase().replace(/\s+/g, "");
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/delivery/availability?postcode=${encodeURIComponent(normalizedPostcode)}&postcode_input=${encodeURIComponent(normalizedPostcode)}`;
 

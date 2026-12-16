@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Minus, Plus } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useState, useMemo, useCallback } from "react";
 import { updateQuantity, removeItem, addItem } from "@/redux/slices/cart-slice";
 import { fetchEssentialMenu } from "@/redux/slices/essentail-menu-slice";
@@ -15,10 +15,10 @@ import { AppDispatch } from "@/redux";
 // Section Header with Line
 const SectionHeader = ({ title }: { title: string }) => (
   <div className="flex items-center gap-4 my-2.5">
-    <h4 className="text-cyellow text-base font-black uppercase tracking-wider whitespace-nowrap">
+    <h4 className="text-[#C08C5D] text-lg font-medium whitespace-nowrap">
       {title}
     </h4>
-    <div className="h-px w-full bg-secondary/60" />
+    <div className="h-px w-full bg-gray-100 dark:bg-zinc-800" />
   </div>
 );
 
@@ -51,17 +51,17 @@ const OptionCard = ({
   <div
     onClick={() => !disabled && onClick?.()}
     className={cn(
-      "relative flex flex-col justify-center px-4 py-2 rounded-md border bg-secondary/40 cursor-pointer transition-all",
+      "relative flex flex-col justify-center px-4 py-2 rounded-md border bg-white dark:bg-zinc-900 cursor-pointer transition-all",
       disabled
-        ? "border-border/50 bg-muted/40 cursor-not-allowed opacity-60"
+        ? "border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/50 cursor-not-allowed opacity-60"
         : selected
-          ? "border-[var(--color-cyellow)] shadow-sm"
-          : "border-border/50 hover:border-cyellow/40",
+          ? "border-[#C08C5D] shadow-sm"
+          : "border-gray-200 dark:border-zinc-800 hover:border-gray-300",
     )}
   >
     {selected && !disabled && (
-      <div className="absolute top-2 right-2 text-[var(--color-cyellow)]">
-        <div className="rounded-full border border-[var(--color-cyellow)] w-4 h-4 flex items-center justify-center">
+      <div className="absolute top-2 right-2 text-[#C08C5D]">
+        <div className="rounded-full border border-[#C08C5D] w-4 h-4 flex items-center justify-center">
           <Check className="w-3 h-3" />
         </div>
       </div>
@@ -69,7 +69,7 @@ const OptionCard = ({
     <div className="relative group">
       <span
         className={cn(
-          "block truncate text-foreground font-bold font-medium text-sm md:text-base",
+          "block truncate text-gray-700 dark:text-gray-200 font-medium text-sm md:text-base",
           removed ? "line-through text-gray-400" : "",
         )}
       >
@@ -113,8 +113,8 @@ const PillOption = ({
     className={cn(
       "px-6 py-1.5 rounded-full text-sm font-medium cursor-pointer text-center transition-colors",
       selected
-        ? "bg-cyellow text-cblack font-bold shadow-sm"
-        : "bg-secondary/80 text-muted-foreground hover:bg-gray-300",
+        ? "bg-[#C08C5D] text-white"
+        : "bg-gray-200 dark:bg-zinc-800 text-gray-500 dark:text-gray-400 hover:bg-gray-300",
     )}
   >
     {label}
@@ -867,10 +867,10 @@ export default function EditCartItemDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 bg-card text-card-foreground border border-border/60 shadow-2xl sm:rounded-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 bg-white dark:bg-zinc-950 border-none shadow-2xl sm:rounded-xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 pt-6 pb-2 flex items-center justify-between shrink-0">
-          <DialogTitle className="text-2xl font-bold text-foreground font-black uppercase tracking-tight">
+          <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-gray-100">
             Edit {displayName || "Item"}
           </DialogTitle>
         </div>
@@ -892,21 +892,21 @@ export default function EditCartItemDialog({
                     priority={false}
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-secondary/80">
+                  <div className="w-full h-full flex items-center justify-center bg-gray-200 dark:bg-zinc-800">
                     <span className="text-gray-500">No image</span>
                   </div>
                 )}
               </div>
               {foodItem?.alcohol_percentage == 0 && (
                 <div className="absolute top-3 left-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center backdrop-blur-sm">
-                  <span className="text-[var(--color-cyellow)] font-bold text-xs">H</span>
+                  <span className="text-[#C08C5D] font-bold text-xs">H</span>
                 </div>
               )}
             </div>
 
             {/* Info */}
             <div className="flex-1 flex flex-col gap-3">
-              <h3 className="text-xl font-semibold text-foreground font-black uppercase tracking-tight">
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
                 {foodItem?.name}
               </h3>
               <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -924,7 +924,7 @@ export default function EditCartItemDialog({
                   <OptionCard
                     key={variant.id}
                     label={variant.name}
-                    subLabel={`£${variant.out_price}`}
+                    subLabel={formatCurrency(variant.out_price)}
                     tooltip={variant.name.length > 15}
                     selected={selectedVariant === variant.id}
                     onClick={() => setSelectedVariant(variant.id)}
@@ -939,17 +939,17 @@ export default function EditCartItemDialog({
               {[1, 2].map((i) => (
                 <div key={i} className="">
                   <div className="flex items-center gap-4 my-2.5">
-                    <div className="h-6 w-24 bg-secondary/60 rounded animate-pulse" />
-                    <div className="h-px w-full bg-secondary/60" />
+                    <div className="h-6 w-24 bg-gray-100 dark:bg-zinc-800 rounded animate-pulse" />
+                    <div className="h-px w-full bg-gray-100 dark:bg-zinc-800" />
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                     {[1, 2, 3].map((j) => (
                       <div
                         key={j}
-                        className="h-[68px] rounded-md bg-card border-border/50 border border-border/40 animate-pulse flex flex-col justify-center px-4"
+                        className="h-[68px] rounded-md bg-gray-50 dark:bg-zinc-900/50 border border-gray-100 dark:border-zinc-800 animate-pulse flex flex-col justify-center px-4"
                       >
-                        <div className="h-3 w-2/3 bg-secondary/80 rounded mb-2" />
-                        <div className="h-2 w-1/3 bg-secondary/80 rounded" />
+                        <div className="h-3 w-2/3 bg-gray-200 dark:bg-zinc-800 rounded mb-2" />
+                        <div className="h-2 w-1/3 bg-gray-200 dark:bg-zinc-800 rounded" />
                       </div>
                     ))}
                   </div>
@@ -989,7 +989,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={addon.id}
                           label={addon.name}
-                          subLabel={`+£${addon.price || 0}`}
+                          subLabel={`+${formatCurrency(addon.price || 0)}`}
                           tooltip={addon.name.length > 15}
                           selected={selectedAddOns.includes(addon.id)}
                           onClick={() => toggleAddOn(addon.id)}
@@ -1026,7 +1026,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={base.id}
                           label={base.name}
-                          subLabel={`+£${base.price || 0}`}
+                          subLabel={`+${formatCurrency(base.price || 0)}`}
                           tooltip={base.name.length > 15}
                           selected={selectedBases.includes(base.id)}
                           onClick={() => toggleBase(base.id)}
@@ -1065,7 +1065,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={crust.id}
                           label={crust.name}
-                          subLabel={`+£${crust.price || 0}`}
+                          subLabel={`+${formatCurrency(crust.price || 0)}`}
                           tooltip={crust.name.length > 15}
                           selected={selectedCrusts.includes(crust.id)}
                           onClick={() => toggleCrust(crust.id)}
@@ -1104,7 +1104,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={salad.id}
                           label={salad.name}
-                          subLabel={`+£${salad.price || 0}`}
+                          subLabel={`+${formatCurrency(salad.price || 0)}`}
                           tooltip={salad.name.length > 15}
                           selected={selectedSalads.includes(salad.id)}
                           onClick={() => toggleSalad(salad.id)}
@@ -1143,7 +1143,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={sauce.id}
                           label={sauce.name}
-                          subLabel={`+£${sauce.price || 0}`}
+                          subLabel={`+${formatCurrency(sauce.price || 0)}`}
                           tooltip={sauce.name.length > 15}
                           selected={selectedSauces.includes(sauce.id)}
                           onClick={() => toggleSauce(sauce.id)}
@@ -1182,7 +1182,7 @@ export default function EditCartItemDialog({
                         <OptionCard
                           key={topping.id}
                           label={topping.name}
-                          subLabel={`+£${topping.price || 0}`}
+                          subLabel={`+${formatCurrency(topping.price || 0)}`}
                           tooltip={topping.name.length > 15}
                           selected={selectedToppings.includes(topping.id)}
                           onClick={() => toggleTopping(topping.id)}
@@ -1266,14 +1266,14 @@ export default function EditCartItemDialog({
         </div>
 
         {/* Footer - Fixed */}
-        <div className="shrink-0 px-6 py-4 border-t border-border/50 bg-card border-border/50">
+        <div className="shrink-0 px-6 py-4 border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900/50">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             {/* Quantity Control */}
             <div className="flex items-center gap-4 w-full md:w-auto">
-              <span className="text-foreground font-bold font-medium">
+              <span className="text-gray-700 dark:text-gray-300 font-medium">
                 Quantity
               </span>
-              <div className="flex items-center bg-cyellow rounded-xl text-cblack font-black h-12 shadow-sm">
+              <div className="flex items-center bg-[#C08C5D] rounded-md text-white h-12">
                 <button
                   onClick={() => handleQuantityChange(-1)}
                   disabled={quantity <= 1}
@@ -1295,14 +1295,14 @@ export default function EditCartItemDialog({
             </div>
 
             {/* Total Price */}
-            <div className="text-cyellow text-2xl font-black">
-              £ {totalPrice}
+            <div className="text-[#C08C5D] text-2xl font-medium">
+              {formatCurrency(totalPrice)}
             </div>
 
             {/* Update Cart Button */}
             <Button
               onClick={handleUpdateCart}
-              className="w-full md:w-auto px-10 h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-black uppercase tracking-wider text-base rounded-xl shadow-pizza transition-all hover:scale-[1.02] cursor-pointer"
+              className="w-full md:w-auto px-10 h-12 bg-[#C08C5D] hover:bg-[#a6764b] text-white text-lg rounded-md transition-colors"
             >
               Update Cart
             </Button>

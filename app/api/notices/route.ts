@@ -5,7 +5,9 @@ import { baseUrl, getApiHeaders } from "@/lib/https";
 
 export async function GET(req: NextRequest) {
   const restaurantId =
-    req.nextUrl.searchParams.get("restaurantId") || process.env.RESTAURANT_ID || "1";
+    req.nextUrl.searchParams.get("restaurantId") ||
+    process.env.NEXT_PUBLIC_RESTAURANT_ID ||
+    "1";
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/notices`;
 
   try {

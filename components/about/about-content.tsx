@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { aboutBg, aboutSecImg } from "@/public";
 import Image from "next/image";
@@ -18,12 +18,23 @@ import { useSelector } from "react-redux";
 import { parseHtml } from "../common/html-parser";
 
 export default function AboutContent() {
+  const [mounted, setMounted] = useState(false);
   const settings = useSelector((state: any) => state.allSettings.config);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const hasAboutText = Boolean(
+    settings?.setting?.about &&
+      settings.setting.about.replace(/<[^>]*>/g, "").trim().length > 0
+  );
+
   return (
     <div className="w-full bg-background text-foreground font-sans">
       <div
         className="relative w-full h-[50vh] bg-cover bg-center"
-        style={{ backgroundImage: `url(${aboutBg.src})` }}
+        style={{ backgroundImage: `url(${settings?.setting?.hero_section_banner || aboutBg.src})` }}
       >
         <div className="absolute inset-0 bg-black/45 dark:bg-black/75 transition-colors duration-300" />
         <MotionDiv
@@ -65,7 +76,7 @@ export default function AboutContent() {
                 className="prose prose-lg dark:prose-invert max-w-none w-full"
                 style={{ overflow: "auto", maxHeight: "600px", padding: "4px" }}
               >
-                {settings?.setting?.about ? (
+                {mounted && hasAboutText ? (
                   parseHtml(settings.setting.about)
                 ) : (
                   <>

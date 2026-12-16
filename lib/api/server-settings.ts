@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { baseUrl, getApiHeaders } from "@/lib/https";
 
-export async function fetchAllSettings() {
+export const fetchAllSettings = cache(async () => {
   try {
-    const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+    const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
     const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/website-config`;
     const response = await fetch(apiUrl, {
       method: "GET",
@@ -10,7 +11,7 @@ export async function fetchAllSettings() {
         "Content-Type": "application/json",
         ...getApiHeaders(),
       },
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -33,11 +34,11 @@ export async function fetchAllSettings() {
         : "Failed to fetch website settings";
     throw new Error(errorMessage);
   }
-}
+});
 
-export async function fetchRestaurantSettings() {
+export const fetchRestaurantSettings = cache(async () => {
   try {
-    const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+    const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
     const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/settings`;
     const response = await fetch(apiUrl, {
       method: "GET",
@@ -45,7 +46,7 @@ export async function fetchRestaurantSettings() {
         "Content-Type": "application/json",
         ...getApiHeaders(),
       },
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -67,4 +68,4 @@ export async function fetchRestaurantSettings() {
         : "Failed to fetch restaurant settings";
     throw new Error(errorMessage);
   }
-}
+});

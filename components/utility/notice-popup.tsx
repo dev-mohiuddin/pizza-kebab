@@ -216,7 +216,7 @@ export default function NoticePopup() {
           <Button
             onClick={handleClose}
             size="sm"
-            className="bg-cyellow hover:bg-cyellow/90 text-cblack font-black uppercase tracking-wider rounded-full shadow-pizza px-6"
+            className="bg-cyellow hover:bg-cyellow/90 text-white px-5"
           >
             Got it
           </Button>

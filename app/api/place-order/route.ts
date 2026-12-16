@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const reservationId = searchParams.get("reservation_id");
   const key = searchParams.get("key");
 
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
   let apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/order`;
 
   if (payload.source === "smart_qr_code") {

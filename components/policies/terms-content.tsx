@@ -37,7 +37,7 @@ export default function TermsContent() {
         className="relative w-full h-[30vh] md:h-[40vh] bg-cover bg-center"
         style={{ backgroundImage: `url(${blogBg.src})` }}
       >
-        <div className="absolute inset-0 bg-black/45 dark:bg-black/75 transition-colors duration-300" />
+        <div className="absolute inset-0 bg-black opacity-50" />
         <MotionDiv
           variants={textReveal}
           className="relative px-4 z-10 flex flex-col items-center justify-center h-full text-white text-center"

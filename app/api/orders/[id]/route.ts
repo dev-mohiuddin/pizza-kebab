@@ -10,7 +10,7 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const receipt_token = searchParams.get("receipt_token");
 
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
   let apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/orders/${id}`;
   
   if (receipt_token) {

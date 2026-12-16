@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
   let endpoint = categoryId
     ? `${baseUrl}/api/online-order/restaurant/${restaurantId}/menu_item/${menuId}/category/${categoryId}`
     : `${baseUrl}/api/online-order/restaurant/${restaurantId}/menu_item/${menuId}`;

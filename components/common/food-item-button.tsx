@@ -22,6 +22,11 @@ export const FoodItemButtonSkeleton = () => (
 
 const FoodItemButton = ({ foodItem }: { foodItem: any }) => {
   const pathname = usePathname();
+
+  if (Number(foodItem?.items_count || 0) <= 0) {
+    return null;
+  }
+
   const active = pathname === `/menu/${foodItem.slug}`;
   const icon = categoryIconMap[foodItem.slug] || (
     <Utensils className="w-4 h-4" />

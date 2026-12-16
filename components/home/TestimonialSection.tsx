@@ -9,7 +9,9 @@ interface Review {
   id?: number | string;
   customer_name?: string;
   name?: string;
+  designation?: string;
   rating?: number;
+  message?: string;
   review?: string;
   comment?: string;
   created_at?: string;
@@ -36,7 +38,7 @@ const StarRating = ({ rating = 5 }: { rating?: number }) => (
 
 const ReviewCard = ({ review }: { review: Review }) => {
   const name = review.customer_name || review.name || "Anonymous Food Lover";
-  const text = review.review || review.comment || "";
+  const text = review.message || review.review || review.comment || "";
   const rating = review.rating || 5;
   const initials = name.charAt(0).toUpperCase();
 
@@ -91,6 +93,10 @@ export default function TestimonialSection({
 }: TestimonialSectionProps) {
   const validReviews = reviews && reviews.length > 0 ? reviews : [];
   const [page, setPage] = useState(0);
+
+  if (validReviews.length === 0) {
+    return null;
+  }
   const perPage = 3;
   const totalPages = Math.max(1, Math.ceil(validReviews.length / perPage));
   const visible = validReviews.slice(

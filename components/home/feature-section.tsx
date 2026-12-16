@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Truck,
+  ShoppingBag,
   Leaf,
   Award,
   Phone,
@@ -12,6 +13,8 @@ import {
   PartyPopper,
   ChefHat,
   Flame,
+  Clock,
+  Package,
 } from "lucide-react";
 import { MotionDiv, MotionSection, MotionH2 } from "@/components/ui/motion";
 import {
@@ -83,7 +86,33 @@ const ActionCard = ({
 );
 
 export default function FeatureSection() {
+  const [mounted, setMounted] = useState(false);
   const settings = useSelector((state: any) => state.allSettings.config);
+  const isDeliveryEnabled =
+    settings?.setting?.delivery_enabled !== false &&
+    settings?.setting?.temporary_delivery_disable !== true;
+  const hasReservation = settings?.has_reservation === true;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const hasAboutText = Boolean(
+    settings?.setting?.about &&
+      settings.setting.about.replace(/<[^>]*>/g, "").trim().length > 0
+  );
+
+  const isStarEnabled = settings?.setting?.star_enabled === true;
+  const rawStar = settings?.setting?.star;
+  const hasHygieneRating =
+    isStarEnabled &&
+    rawStar !== undefined &&
+    rawStar !== null &&
+    rawStar !== "" &&
+    !isNaN(Number(rawStar));
+  const hygieneRating = hasHygieneRating
+    ? Math.round(Math.min(5, Math.max(0, Number(rawStar))))
+    : null;
 
   return (
     <div className="w-full font-sans">
@@ -96,11 +125,19 @@ export default function FeatureSection() {
           variants={staggerContainer}
           className="max-w-7xl mx-auto px-4 md:px-8 py-6 grid grid-cols-1 md:grid-cols-3 gap-5"
         >
-          <StripCard
-            icon={<Truck className="w-5 h-5" />}
-            title="Fast Hot Delivery"
-            sub="Piping hot pizza & sizzling kebabs"
-          />
+          {isDeliveryEnabled ? (
+            <StripCard
+              icon={<Truck className="w-5 h-5" />}
+              title="Fast Hot Delivery"
+              sub="Piping hot pizza & sizzling kebabs"
+            />
+          ) : (
+            <StripCard
+              icon={<ShoppingBag className="w-5 h-5" />}
+              title="Wide Variety"
+              sub="Fresh stone-baked pizzas & flame-grilled kebabs"
+            />
+          )}
           <StripCard
             icon={<Leaf className="w-5 h-5" />}
             title="100% Fresh Dough"
@@ -183,7 +220,7 @@ export default function FeatureSection() {
 
             {/* Dynamic About HTML Content or Premium Fallback */}
             <div className="text-foreground leading-relaxed prose prose-base dark:prose-invert max-w-none mb-8 font-sans">
-              {settings?.setting?.about ? (
+              {mounted && hasAboutText ? (
                 parseHtml(settings.setting.about)
               ) : (
                 <p className="text-muted-foreground text-base leading-relaxed">
@@ -212,14 +249,44 @@ export default function FeatureSection() {
           </MotionDiv>
         </MotionSection>
 
-        {/* ── 3. Pizzeria Bento Statistics ───────────────────── */}
+        {/* ── 3. Pizzeria Bento Statistics (Food Hygiene Rating + Years Exp, Menu, Happy Customers; Staffs hidden) ── */}
         <MotionSection
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true }}
           variants={staggerContainer}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-28"
+          className={`grid grid-cols-1 sm:grid-cols-2 ${
+            hasHygieneRating ? "lg:grid-cols-4" : "md:grid-cols-3"
+          } gap-5 items-center mb-28`}
         >
+          {hasHygieneRating && hygieneRating !== null && (
+            <MotionDiv variants={fadeInUp} className="flex justify-center">
+              <div className="w-full max-w-[260px] rounded-2xl overflow-hidden bg-[#8ec63f] border-2 border-[#111] dark:border-white/25 shadow-md dark:shadow-[0_6px_24px_rgba(142,198,63,0.18)] select-none text-center">
+                <div className="px-3 py-1.5 border-b-2 border-[#111] bg-[#8ec63f]">
+                  <span className="block text-[11px] sm:text-xs font-extrabold tracking-wider text-[#111] uppercase">
+                    FOOD HYGIENE RATING
+                  </span>
+                </div>
+                <div className="px-3 py-3 flex items-center justify-center gap-1.5 sm:gap-2">
+                  {[0, 1, 2, 3, 4, 5].map((num) => {
+                    const isActive = num === hygieneRating;
+                    return (
+                      <span
+                        key={num}
+                        className={
+                          isActive
+                            ? "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#111] text-white font-extrabold text-base sm:text-lg flex items-center justify-center shadow-xs transition-transform"
+                            : "w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full border-[1.5px] border-[#111] text-[#111] font-bold text-[10px] sm:text-xs flex items-center justify-center"
+                        }
+                      >
+                        {num}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </MotionDiv>
+          )}
           {[
             {
               val: settings?.setting?.years_of_experience || "10+",
@@ -230,11 +297,6 @@ export default function FeatureSection() {
               val: settings?.setting?.menu_dish || "25+",
               lbl: "Signature Pizzas & Kebabs",
               icon: <Utensils className="w-4 h-4 text-cyellow mb-2" />,
-            },
-            {
-              val: settings?.setting?.staffs || "100%",
-              lbl: "Fresh Ingredients Daily",
-              icon: <Flame className="w-4 h-4 text-cyellow mb-2" />,
             },
             {
               val: settings?.setting?.happy_customers || "50k+",
@@ -276,26 +338,50 @@ export default function FeatureSection() {
             variants={staggerContainer}
             className="grid grid-cols-1 md:grid-cols-2 gap-5"
           >
+            {hasReservation ? (
+              <ActionCard
+                icon={<Utensils className="w-5 h-5" />}
+                title="Book a Table"
+                sub="Reserve your table for an authentic pizza & kebab feast"
+              />
+            ) : (
+              <ActionCard
+                icon={<Clock className="w-5 h-5" />}
+                title="Order Ahead"
+                sub="Place your order online and skip the queue"
+              />
+            )}
             <ActionCard
-              icon={<Utensils className="w-5 h-5" />}
-              title="Book a Table"
-              sub="Reserve your table for an authentic pizza & kebab feast"
-            />
-            <ActionCard
-              icon={<Truck className="w-5 h-5" />}
-              title="Collection or Fast Delivery"
+              icon={isDeliveryEnabled ? <Truck className="w-5 h-5" /> : <ShoppingBag className="w-5 h-5" />}
+              title={isDeliveryEnabled ? "Collection or Fast Delivery" : "Takeaway & Collection"}
               sub="Hot pizza & kebab takeaway or fast doorstep delivery"
             />
-            <ActionCard
-              icon={<Gift className="w-5 h-5" />}
-              title="Buy a Gift Card"
-              sub="Share the love of authentic pizza & sizzling kebabs"
-            />
-            <ActionCard
-              icon={<PartyPopper className="w-5 h-5" />}
-              title="Host a Party or Event"
-              sub="Celebrate birthdays & gatherings with fresh pizzas & kebabs"
-            />
+            {hasReservation ? (
+              <ActionCard
+                icon={<Gift className="w-5 h-5" />}
+                title="Buy a Gift Card"
+                sub="Share the love of authentic pizza & sizzling kebabs"
+              />
+            ) : (
+              <ActionCard
+                icon={<Flame className="w-5 h-5" />}
+                title="Hot & Fresh Takeaway"
+                sub="Freshly prepared pizzas & kebabs ready when you arrive"
+              />
+            )}
+            {hasReservation ? (
+              <ActionCard
+                icon={<PartyPopper className="w-5 h-5" />}
+                title="Host a Party or Event"
+                sub="Celebrate birthdays & gatherings with fresh pizzas & kebabs"
+              />
+            ) : (
+              <ActionCard
+                icon={<Package className="w-5 h-5" />}
+                title="Easy Online Ordering"
+                sub="Browse the full menu and checkout in minutes"
+              />
+            )}
           </MotionDiv>
         </MotionSection>
       </div>

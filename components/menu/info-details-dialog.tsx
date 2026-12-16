@@ -11,7 +11,7 @@ import {
 import Image from "next/image";
 import { Button } from "../ui/button";
 import CustomizeButton from "./customize-details-dialog";
-import { foodPlaceholder } from "@/public";
+import { formatCurrency } from "@/lib/utils";
 
 export default function InfoButton({ foodItem }: { foodItem: any }) {
   const [open, setOpen] = useState(false);
@@ -41,10 +41,10 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-3xl p-0 gap-0 bg-card text-card-foreground border border-border/60 shadow-2xl sm:rounded-3xl overflow-hidden block">
+        <DialogContent className="sm:max-w-3xl p-0 gap-0 bg-white dark:bg-zinc-950 border-none shadow-xl sm:rounded-xl overflow-hidden block">
           {/* Header Section */}
           <div className="px-6 pt-6 pb-2 flex items-center justify-between">
-            <DialogTitle className="text-2xl font-bold text-foreground font-black uppercase tracking-tight">
+            <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-gray-100">
               {displayName || "Product"} Details
             </DialogTitle>
           </div>
@@ -55,20 +55,28 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
             <div className="flex flex-col md:flex-row gap-6">
               {/* Image Container */}
               <div className="relative w-full md:w-72 shrink-0">
-                <div className="aspect-square w-full rounded-lg overflow-hidden relative group bg-muted/20">
-                  <Image
-                    src={foodItem?.file_manager_url || foodPlaceholder.src}
-                    alt={foodItem?.name || "Food Item"}
-                    fill
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    priority={false}
-                  />
+                <div className="aspect-square w-full rounded-lg overflow-hidden relative group">
+                  {foodItem?.file_manager_url ? (
+                    <Image
+                      src={foodItem?.file_manager_url}
+                      alt={foodItem?.name}
+                      fill
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      sizes="(max-width: 768px) 100vw, 33vw"
+                      priority={false}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-black/50">
+                      <span className="mt-2 text-lg font-semibold">
+                        Image not available
+                      </span>
+                    </div>
+                  )}
 
                   {/* Badge: H (Top Left) */}
                   {foodItem?.alcohol_percentage == 0 && (
                     <div className="absolute top-3 left-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center backdrop-blur-sm">
-                      <span className="text-[var(--color-cyellow)] font-bold text-xs">
+                      <span className="text-[#C08C5D] font-bold text-xs">
                         H
                       </span>
                     </div>
@@ -76,7 +84,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
 
                   {/* Badge: Calories (Bottom Right) */}
                   {/* <div className="absolute bottom-3 right-3 bg-black/70 px-3 py-1 rounded-md backdrop-blur-sm">
-                    <span className="text-cyellow font-bold font-medium text-xs">
+                    <span className="text-[#FBBF24] font-medium text-xs">
                       150kcal
                     </span>
                   </div> */}
@@ -87,14 +95,14 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               <div className="flex flex-col gap-4">
                 {foodItem?.combo_items ? (
                   <div>
-                    <h3 className="text-xl font-medium text-[var(--color-cyellow)]">
-                      ${foodItem?.discount_price}
+                    <h3 className="text-xl font-medium text-[#C08C5D]">
+                      {formatCurrency(foodItem?.discount_price)}
                     </h3>
-                    <small className="ml-1 line-through">${price}</small>
+                    <small className="ml-1 line-through">{formatCurrency(price)}</small>
                   </div>
                 ) : (
-                  <h3 className="text-xl font-medium text-[var(--color-cyellow)]">
-                    ${price}
+                  <h3 className="text-xl font-medium text-[#C08C5D]">
+                    {formatCurrency(price)}
                   </h3>
                 )}
 
@@ -104,7 +112,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
                     {foodItem?.allergens?.map((all: any) => (
                       <span
                         key={all?.id}
-                        className="px-3 py-1 bg-secondary text-foreground border border-border/60 text-white text-[10px] font-bold rounded-full uppercase tracking-wide"
+                        className="px-3 py-1 bg-[#757575] text-white text-[10px] font-bold rounded-full uppercase tracking-wide"
                       >
                         {all?.name}
                       </span>
@@ -124,7 +132,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Size */}
               {foodItem?.variants && foodItem?.variants.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Size</h4>
+                  <h4 className="text-[#C08C5D] text-lg font-medium">Size</h4>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-gray-800 dark:text-gray-200 text-[15px]">
                       {variant ? variant.name : "Regular"}
@@ -136,7 +144,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Ingredients */}
               {foodItem?.ingredients && foodItem?.ingredients?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                  <h4 className="text-[#C08C5D] text-lg font-medium">
                     Ingredients
                   </h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -150,7 +158,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Add-ons */}
               {foodItem?.add_ons && foodItem?.add_ons?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                  <h4 className="text-[#C08C5D] text-lg font-medium">
                     Add-ons
                   </h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -162,7 +170,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Allergen */}
               {foodItem?.allergens && foodItem?.allergens?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                  <h4 className="text-[#C08C5D] text-lg font-medium">
                     Allergen
                   </h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -176,7 +184,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Sauces */}
               {foodItem?.sauces && foodItem?.sauces?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Sauces</h4>
+                  <h4 className="text-[#C08C5D] text-lg font-medium">Sauces</h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                     {foodItem?.sauces
                       ?.map((sauce: any) => sauce?.name)
@@ -188,7 +196,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* salads */}
               {foodItem?.salads && foodItem?.salads?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Salads</h4>
+                  <h4 className="text-[#C08C5D] text-lg font-medium">Salads</h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                     {foodItem?.salads
                       ?.map((salad: any) => salad?.name)
@@ -200,7 +208,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* toppings */}
               {foodItem?.toppings && foodItem?.toppings?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                  <h4 className="text-[#C08C5D] text-lg font-medium">
                     Toppings
                   </h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -214,7 +222,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* crusts */}
               {foodItem?.crusts && foodItem?.crusts?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Crusts</h4>
+                  <h4 className="text-[#C08C5D] text-lg font-medium">Crusts</h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                     {foodItem?.crusts
                       ?.map((crust: any) => crust?.name)
@@ -226,7 +234,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* bases */}
               {foodItem?.bases && foodItem?.bases?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Bases</h4>
+                  <h4 className="text-[#C08C5D] text-lg font-medium">Bases</h4>
                   <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                     {foodItem?.bases
                       ?.map((base: any) => base?.name)
@@ -238,7 +246,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* combo-Items */}
               {foodItem?.combo_items && foodItem?.combo_items?.length > 0 && (
                 <div className="space-y-1.5">
-                  <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                  <h4 className="text-[#C08C5D] text-lg font-medium">
                     Combo Items
                   </h4>
                   <div className="text-gray-800 dark:text-gray-200 text-[15px] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -246,11 +254,11 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
                       (combo_item: any, key: number) => (
                         <div
                           key={key}
-                          className="relative flex flex-col justify-center px-4 py-3.5 rounded-md border bg-secondary/40 border-border/60 hover:border-cyellow/50 hover:border-cyellow/40 cursor-pointer transition-all"
+                          className="relative flex flex-col justify-center px-4 py-3.5 rounded-md border bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 hover:border-gray-300 cursor-pointer transition-all"
                         >
                           {/* Main Label */}
                           <div className="relative group">
-                            <span className="block truncate text-foreground font-bold font-medium text-sm md:text-base">
+                            <span className="block truncate text-gray-700 dark:text-gray-200 font-medium text-sm md:text-base">
                               {combo_item?.display_name}
                             </span>
 

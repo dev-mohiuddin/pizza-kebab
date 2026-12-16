@@ -35,28 +35,64 @@ function Navbar() {
   const [isResMode, setIsResMode] = useState(false);
 
   useEffect(() => {
-    const loadOutletName = () => {
+    const loadOutletData = async () => {
+      let currentOutlet: any = null;
       const data = localStorage.getItem("user_outlet_preference");
       if (data) {
         try {
           const parsed = JSON.parse(data);
-          if (parsed?.outletName) {
-            setOutletName(parsed.outletName);
-          } else if (parsed?.outlet?.name) {
+          if (parsed?.outlet?.name) {
             setOutletName(parsed.outlet.name);
+          } else if (parsed?.outletName) {
+            setOutletName(parsed.outletName);
+          }
+          if (parsed?.outlet) {
+            currentOutlet = parsed.outlet;
+          }
+        } catch (e) {}
+      }
+
+      if (!currentOutlet?.name) {
+        try {
+          const res = await fetch("/api/outlets", { cache: "no-store" });
+          if (res.ok) {
+            const json = await res.json();
+            const outlets = json?.data?.outlets || [];
+            const currentRestaurantId = json?.data?.current_restaurant_id;
+
+            let matched;
+            if (currentOutlet?.id) {
+              matched = outlets.find((o: any) => String(o.id) === String(currentOutlet.id));
+            } else if (data) {
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed?.outletId) {
+                  matched = outlets.find((o: any) => String(o.id) === String(parsed.outletId));
+                }
+              } catch (e) {}
+            }
+            if (!matched && currentRestaurantId) {
+              matched = outlets.find((o: any) => String(o.id) === String(currentRestaurantId));
+            }
+            if (!matched && outlets.length > 0) {
+              matched = outlets[0];
+            }
+            if (matched?.name) {
+              setOutletName(matched.name);
+            }
           }
         } catch (e) {}
       }
     };
-    
-    loadOutletName();
-    
-    window.addEventListener("outlet-preference-updated", loadOutletName);
-    window.addEventListener("storage", loadOutletName);
-    
+
+    loadOutletData();
+
+    window.addEventListener("outlet-preference-updated", loadOutletData);
+    window.addEventListener("storage", loadOutletData);
+
     return () => {
-      window.removeEventListener("outlet-preference-updated", loadOutletName);
-      window.removeEventListener("storage", loadOutletName);
+      window.removeEventListener("outlet-preference-updated", loadOutletData);
+      window.removeEventListener("storage", loadOutletData);
     };
   }, []);
 
@@ -79,10 +115,10 @@ function Navbar() {
     "/menu",
     "/payment/success",
     "/menu/[category]",
-    "/blog/[id]",
     "/reservation/[category]",
   ];
   const settings = useSelector((state: any) => state.allSettings.config);
+  const hasReservation = settings?.has_reservation === true;
 
   // Memoize alwaysSolid - only recalculate when pathname changes
   const alwaysSolid = useMemo(() => {
@@ -102,8 +138,8 @@ function Navbar() {
   const activeNavMenu = useMemo(() => {
     return navMenu.map((item) => {
       let href = item.path;
-      if (isResMode && item.path === "/menu") {
-        href = "/reservation/drink";
+      if (hasReservation && isResMode && item.path === "/menu") {
+        href = "/reservation";
       }
       // Append query parameters
       if (queryString) {
@@ -111,7 +147,7 @@ function Navbar() {
       }
       return { ...item, href };
     });
-  }, [isResMode, queryString]);
+  }, [hasReservation, isResMode, queryString]);
 
   const isSolid = scrolled || alwaysSolid;
 
@@ -318,7 +354,7 @@ function Navbar() {
               <ModeToggle alwaysSolid={alwaysSolid} scrolled={scrolled} />
             </div>
 
-            <Link href={isResMode ? `/reservation/drink${queryString ? `?${queryString}` : ""}` : `/menu${queryString ? `?${queryString}` : ""}`}>
+            <Link href={hasReservation && isResMode ? `/reservation${queryString ? `?${queryString}` : ""}` : `/menu${queryString ? `?${queryString}` : ""}`}>
               <Button
                 size="sm"
                 className="h-9 px-4 text-xs font-black uppercase tracking-wider bg-cyellow hover:bg-cyellow/90 text-cblack rounded-full shadow-pizza border-none transition-all cursor-pointer"
@@ -361,7 +397,7 @@ function Navbar() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href={isResMode ? `/reservation/drink${queryString ? `?${queryString}` : ""}` : `/menu${queryString ? `?${queryString}` : ""}`}>
+            <Link href={hasReservation && isResMode ? `/reservation${queryString ? `?${queryString}` : ""}` : `/menu${queryString ? `?${queryString}` : ""}`}>
               <Button className="bg-cyellow hover:bg-cyellow/90 text-cblack font-black h-8 px-3 text-xs uppercase tracking-wide rounded-full">
                 Order now
               </Button>

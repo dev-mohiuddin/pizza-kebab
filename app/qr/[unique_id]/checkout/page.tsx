@@ -11,6 +11,9 @@ import {
   Banknote,
   CheckCircle2,
   ShoppingBag,
+  Bike,
+  AlertCircle,
+  Info,
   Loader2,
   Package,
   Download,
@@ -31,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDispatch, useSelector } from "react-redux";
 import { placeOrder } from "@/redux/slices/place-order-slice";
+import { fetchWebsiteConfig } from "@/redux/slices/all-settings-slice";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -42,8 +46,9 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { toast } from "sonner";
+import { OrderSuccessModal } from "@/components/checkout/order-success-modal";
 
 // ─── Types ───────────────────────────────────────────────────────────────
 interface QrItem {
@@ -141,8 +146,38 @@ export default function QrCheckoutPage({
   const { loading: orderLoading } = useSelector(
     (state: any) => state.placeOrder
   );
-  const { restaurantSettings } = useSelector((state: any) => state.allSettings);
+  const { config, restaurantSettings } = useSelector(
+    (state: any) => state.allSettings
+  );
+  const setting = config?.setting;
   const hasPaymentProvider = restaurantSettings?.has_payment_provider !== false;
+
+  useEffect(() => {
+    dispatch(fetchWebsiteConfig() as any);
+  }, [dispatch]);
+
+  const isTruthy = (val: any) =>
+    val === true || val === 1 || val === "1" || val === "true";
+
+  const isOnlineOrderDisabled = isTruthy(setting?.temporary_disable);
+  const isPickupAvailable =
+    !isOnlineOrderDisabled &&
+    isTruthy(setting?.pickup_enabled) &&
+    !isTruthy(setting?.temporary_pickup_disable);
+  const isDeliveryAvailable =
+    !isOnlineOrderDisabled &&
+    isTruthy(setting?.delivery_enabled) &&
+    !isTruthy(setting?.temporary_delivery_disable);
+  const isAnyOrderingAvailable = isPickupAvailable || isDeliveryAvailable;
+
+  const pickupServiceCharge = Number(setting?.pickup_service_charge || 0);
+  const deliveryServiceCharge = Number(setting?.delivery_service_charge || 0);
+  const pickupServiceChargeEnabled = isTruthy(
+    setting?.pickup_service_charge_enabled
+  );
+  const deliveryServiceChargeEnabled = isTruthy(
+    setting?.delivery_service_charge_enabled
+  );
   
   const [successOrderData, setSuccessOrderData] = useState<any>(null);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
@@ -192,20 +227,67 @@ export default function QrCheckoutPage({
   const deliveryType = watch("deliveryType");
   const paymentMethod = watch("paymentMethod");
 
+  const paymentOption = (
+    deliveryType === "delivery"
+      ? setting?.delivery_payment_option
+      : setting?.pickup_payment_option
+  )
+    ?.trim()
+    .toLowerCase() || "card_cash";
+
+  const isCardAllowedBySetting =
+    paymentOption === "card_only" || paymentOption === "card_cash";
+  const isCashAllowedBySetting =
+    paymentOption === "cash_only" || paymentOption === "card_cash";
+
+  const canShowCard = isCardAllowedBySetting;
+  const canShowCash = isCashAllowedBySetting;
+
   useEffect(() => {
-    if (!hasPaymentProvider && paymentMethod === "card") {
+    if (!canShowCard && paymentMethod === "card" && canShowCash) {
       setValue("paymentMethod", "cash");
+    } else if (!canShowCash && paymentMethod === "cash" && canShowCard) {
+      setValue("paymentMethod", "card");
     }
-  }, [hasPaymentProvider, paymentMethod, setValue]);
+  }, [canShowCard, canShowCash, paymentMethod, setValue]);
+
+  useEffect(() => {
+    if (!setting) return;
+    if (!isDeliveryAvailable && isPickupAvailable && deliveryType === "delivery") {
+      setValue("deliveryType", "pickup");
+    } else if (!isPickupAvailable && isDeliveryAvailable && deliveryType === "pickup") {
+      setValue("deliveryType", "delivery");
+    }
+  }, [isDeliveryAvailable, isPickupAvailable, deliveryType, setValue, setting]);
+
+  const effectiveServiceCharge = useMemo(() => {
+    if (deliveryType === "pickup") {
+      return pickupServiceChargeEnabled && pickupServiceCharge > 0
+        ? pickupServiceCharge
+        : 0;
+    } else if (deliveryType === "delivery") {
+      return deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+        ? deliveryServiceCharge
+        : 0;
+    }
+    return 0;
+  }, [
+    deliveryType,
+    pickupServiceChargeEnabled,
+    pickupServiceCharge,
+    deliveryServiceChargeEnabled,
+    deliveryServiceCharge,
+  ]);
 
   // Calculate prices
   const priceInfo = useMemo(() => {
-    if (!qrData) return { subtotal: 0, total: 0, savings: 0 };
+    if (!qrData) return { subtotal: 0, total: 0, savings: 0, serviceCharge: 0 };
     const subtotal = parseFloat(qrData.price);
-    const total = parseFloat(qrData.discount_price);
-    const savings = subtotal - total;
-    return { subtotal, total, savings };
-  }, [qrData]);
+    const totalWithoutSC = parseFloat(qrData.discount_price);
+    const savings = subtotal - totalWithoutSC;
+    const total = totalWithoutSC + effectiveServiceCharge;
+    return { subtotal, total, savings, serviceCharge: effectiveServiceCharge };
+  }, [qrData, effectiveServiceCharge]);
 
   // Build order payload
   const onSubmit = useCallback(
@@ -226,8 +308,24 @@ export default function QrCheckoutPage({
         customer.email = values.email;
       }
 
+      if (!isAnyOrderingAvailable) {
+        toast.error("Online ordering is currently unavailable.");
+        return;
+      }
+
+      if (values.deliveryType === "delivery" && !isDeliveryAvailable) {
+        toast.error("Delivery is currently unavailable. Please choose Pickup.");
+        return;
+      }
+
+      if (values.deliveryType === "pickup" && !isPickupAvailable) {
+        toast.error("Pickup is currently unavailable. Please choose Delivery.");
+        return;
+      }
+
       const payload: any = {
         OrderType: values.deliveryType,
+        service_charge: effectiveServiceCharge,
         source: typeof window !== "undefined" && localStorage.getItem("order_source") ? localStorage.getItem("order_source") : "smart_qr_code",
         payment_method:
           values.deliveryType === "pickup"
@@ -342,7 +440,7 @@ export default function QrCheckoutPage({
         >
           <button
             onClick={() => router.push(`/qr/${unique_id}`)}
-            className="inline-flex items-center text-sm text-cyellow hover:text-cyellow/90 transition-colors mb-6 group"
+            className="inline-flex items-center text-sm text-cyellow hover:text-[#a6764b] transition-colors mb-6 group"
           >
             <ChevronLeft className="w-4 h-4 mr-1 group-hover:-translate-x-0.5 transition-transform" />
             Back to Offer
@@ -369,39 +467,137 @@ export default function QrCheckoutPage({
                 transition={{ duration: 0.5, delay: 0.2 }}
                 className="lg:col-span-3 space-y-6"
               >
+                {setting && !isAnyOrderingAvailable && (
+                  <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg p-5 flex items-start gap-3.5">
+                    <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="font-semibold text-base mb-1">
+                        Ordering Currently Unavailable
+                      </h4>
+                      <p className="text-sm opacity-90">
+                        We are not accepting orders right now. Please contact the restaurant staff.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Delivery Type Tabs */}
-                <div className="grid grid-cols-2 gap-4">
-                  <Button
-                    type="button"
-                    variant={
-                      deliveryType === "pickup" ? "default" : "secondary"
-                    }
-                    className={cn(
-                      "w-full h-12 rounded-sm font-medium",
-                      deliveryType === "pickup"
-                        ? "bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    )}
-                    onClick={() => setValue("deliveryType", "pickup")}
-                  >
-                    Pickup
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={
-                      deliveryType === "delivery" ? "default" : "secondary"
-                    }
-                    className={cn(
-                      "w-full h-12 rounded-sm font-medium",
-                      deliveryType === "delivery"
-                        ? "bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    )}
-                    onClick={() => setValue("deliveryType", "delivery")}
-                  >
-                    Delivery
-                  </Button>
-                </div>
+                {isPickupAvailable && isDeliveryAvailable && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <Button
+                      type="button"
+                      variant={
+                        deliveryType === "pickup" ? "default" : "secondary"
+                      }
+                      className={cn(
+                        "w-full h-auto py-3 px-4 rounded-md font-medium flex flex-col items-center justify-center gap-1 transition-all",
+                        deliveryType === "pickup"
+                          ? "bg-cyellow hover:bg-[#a6764b] text-white shadow-sm ring-2 ring-cyellow/30"
+                          : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                      onClick={() => setValue("deliveryType", "pickup")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <ShoppingBag className="w-4 h-4" />
+                        <span className="text-base font-semibold">Pickup</span>
+                      </div>
+                      <span
+                        className={cn(
+                          "text-xs font-normal",
+                          deliveryType === "pickup"
+                            ? "text-white/90"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {pickupServiceChargeEnabled && pickupServiceCharge > 0
+                          ? `+${formatCurrency(pickupServiceCharge)} service fee`
+                          : "No service fee"}
+                      </span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={
+                        deliveryType === "delivery" ? "default" : "secondary"
+                      }
+                      className={cn(
+                        "w-full h-auto py-3 px-4 rounded-md font-medium flex flex-col items-center justify-center gap-1 transition-all",
+                        deliveryType === "delivery"
+                          ? "bg-cyellow hover:bg-[#a6764b] text-white shadow-sm ring-2 ring-cyellow/30"
+                          : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                      onClick={() => setValue("deliveryType", "delivery")}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Bike className="w-4 h-4" />
+                        <span className="text-base font-semibold">Delivery</span>
+                      </div>
+                      <span
+                        className={cn(
+                          "text-xs font-normal",
+                          deliveryType === "delivery"
+                            ? "text-white/90"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+                          ? `+${formatCurrency(deliveryServiceCharge)} service fee`
+                          : "Direct delivery"}
+                      </span>
+                    </Button>
+                  </div>
+                )}
+
+                {/* If only Delivery is available, hide Pickup completely */}
+                {!isPickupAvailable && isDeliveryAvailable && (
+                  <div className="w-full bg-secondary/40 dark:bg-input/30 border border-border/70 rounded-md p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-cyellow/10 text-cyellow rounded-md">
+                        <Bike className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-base text-foreground">
+                            Delivery Order
+                          </h3>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            Available
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
+                            ? `Service charge: ${formatCurrency(deliveryServiceCharge)} (Delivered to your door)`
+                            : "Direct delivery to your address"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* If only Pickup is available, hide Delivery completely */}
+                {isPickupAvailable && !isDeliveryAvailable && (
+                  <div className="w-full bg-secondary/40 dark:bg-input/30 border border-border/70 rounded-md p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-cyellow/10 text-cyellow rounded-md">
+                        <ShoppingBag className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-semibold text-base text-foreground">
+                            Pickup / Collection Order
+                          </h3>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            Available
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {pickupServiceChargeEnabled && pickupServiceCharge > 0
+                            ? `Service charge: ${formatCurrency(pickupServiceCharge)} (Collect in person)`
+                            : "Collect your order directly from the restaurant"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Delivery Details */}
                 <Card className="border-none shadow-sm dark:bg-cblack">
@@ -579,9 +775,16 @@ export default function QrCheckoutPage({
                       Payment Details
                     </h3>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div
+                      className={cn(
+                        "grid gap-4",
+                        canShowCard && canShowCash
+                          ? "grid-cols-1 sm:grid-cols-2"
+                          : "grid-cols-1"
+                      )}
+                    >
                       {/* Card Payment */}
-                      {hasPaymentProvider !== false && (
+                      {canShowCard && (
                         <div
                           className={cn(
                             "relative flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
@@ -618,41 +821,43 @@ export default function QrCheckoutPage({
                       )}
 
                       {/* Cash */}
-                      <div
-                        className={cn(
-                          "relative flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
-                          paymentMethod === "cash"
-                            ? "border-cyellow dark:bg-input/30"
-                            : "border-input dark:bg-input/30 hover:bg-accent/50"
-                        )}
-                        onClick={() => setValue("paymentMethod", "cash")}
-                      >
-                        {paymentMethod === "cash" && (
-                          <div className="absolute top-3 right-3 text-cyellow">
-                            <CheckCircle2 className="w-5 h-5 fill-cyellow text-white" />
-                          </div>
-                        )}
-                        <Banknote
+                      {canShowCash && (
+                        <div
                           className={cn(
-                            "w-8 h-8 mb-2",
+                            "relative flex flex-col items-center justify-center border rounded-md py-6 px-4 cursor-pointer transition-colors",
                             paymentMethod === "cash"
-                              ? "text-foreground"
-                              : "text-muted-foreground"
+                              ? "border-cyellow dark:bg-input/30"
+                              : "border-input dark:bg-input/30 hover:bg-accent/50"
                           )}
-                        />
-                        <span
-                          className={cn(
-                            "text-sm font-medium",
-                            paymentMethod === "cash"
-                              ? ""
-                              : "text-muted-foreground"
-                          )}
+                          onClick={() => setValue("paymentMethod", "cash")}
                         >
-                          {deliveryType === "pickup"
-                            ? "Cash"
-                            : "Cash on Delivery"}
-                        </span>
-                      </div>
+                          {paymentMethod === "cash" && (
+                            <div className="absolute top-3 right-3 text-cyellow">
+                              <CheckCircle2 className="w-5 h-5 fill-cyellow text-white" />
+                            </div>
+                          )}
+                          <Banknote
+                            className={cn(
+                              "w-8 h-8 mb-2",
+                              paymentMethod === "cash"
+                                ? "text-foreground"
+                                : "text-muted-foreground"
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "text-sm font-medium",
+                              paymentMethod === "cash"
+                                ? ""
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            {deliveryType === "pickup"
+                              ? "Cash"
+                              : "Cash on Delivery"}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -667,7 +872,7 @@ export default function QrCheckoutPage({
               >
                 <div className="bg-card dark:bg-cblack rounded-lg overflow-hidden shadow-sm border border-border sticky top-6">
                   {/* Summary Header */}
-                  <div className="bg-card border-b border-border/50 p-6 text-foreground">
+                  <div className="bg-[#1A2433] p-6 text-white">
                     <h2 className="text-xl font-medium">Order Summary</h2>
                     <p className="text-sm text-gray-300 mt-1">
                       {qrData.name}
@@ -716,7 +921,7 @@ export default function QrCheckoutPage({
                       <div className="flex justify-between text-muted-foreground">
                         <span>Original Price</span>
                         <span className="font-medium text-foreground">
-                          £{priceInfo.subtotal.toFixed(2)}
+                          {formatCurrency(priceInfo.subtotal)}
                         </span>
                       </div>
 
@@ -724,17 +929,38 @@ export default function QrCheckoutPage({
                         <div className="flex justify-between text-green-500">
                           <span>Discount</span>
                           <span className="font-medium">
-                            - £{priceInfo.savings.toFixed(2)}
+                            - {formatCurrency(priceInfo.savings)}
+                          </span>
+                        </div>
+                      )}
+
+                      {effectiveServiceCharge > 0 && (
+                        <div className="flex justify-between items-center text-muted-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <span>Service Charge</span>
+                            <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                              {deliveryType === "pickup" ? "Pickup" : "Delivery"}
+                            </span>
+                          </div>
+                          <span className="font-medium text-foreground">
+                            {formatCurrency(effectiveServiceCharge)}
                           </span>
                         </div>
                       )}
 
                       <Separator />
 
-                      <div className="flex justify-between text-lg font-bold">
-                        <span>Total</span>
-                        <span className="text-cyellow">
-                          £{priceInfo.total.toFixed(2)}
+                      <div className="flex justify-between items-baseline pt-1">
+                        <div>
+                          <span className="text-base font-semibold text-foreground">
+                            Total to Pay
+                          </span>
+                          <p className="text-[11px] text-muted-foreground">
+                            All taxes & applicable fees included
+                          </p>
+                        </div>
+                        <span className="text-xl sm:text-2xl font-bold text-cyellow">
+                          {formatCurrency(priceInfo.total)}
                         </span>
                       </div>
                     </div>
@@ -742,8 +968,8 @@ export default function QrCheckoutPage({
                     {/* Submit button */}
                     <Button
                       type="submit"
-                      disabled={orderLoading}
-                      className="w-full h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold text-lg font-medium rounded-md mt-2"
+                      disabled={orderLoading || (setting && !isAnyOrderingAvailable)}
+                      className="w-full h-12 bg-cyellow hover:bg-[#a6764b] text-white text-lg font-medium rounded-md mt-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {orderLoading ? (
                         <span className="flex items-center gap-2">
@@ -751,9 +977,9 @@ export default function QrCheckoutPage({
                           Processing...
                         </span>
                       ) : paymentMethod === "card" ? (
-                        `Pay £${priceInfo.total.toFixed(2)}`
+                        `Pay ${formatCurrency(priceInfo.total)}`
                       ) : (
-                        "Place Order"
+                        `Place Order • ${formatCurrency(priceInfo.total)}`
                       )}
                     </Button>
                   </div>
@@ -764,256 +990,14 @@ export default function QrCheckoutPage({
         </Form>
       </div>
     </div>
-
-      {showSuccessPopup && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", duration: 0.5 }}
-            className="bg-card dark:bg-cblack border border-border rounded-xl shadow-[0_0_50px_rgba(0,0,0,0.5)] w-full max-w-md overflow-hidden flex flex-col max-h-[85vh]"
-          >
-            {/* Header Area */}
-            <div className="bg-[#1A2433] px-6 py-8 relative overflow-hidden flex-shrink-0">
-              <div className="absolute top-0 left-0 w-full h-full overflow-hidden opacity-20 pointer-events-none">
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-cyellow rounded-full blur-3xl"></div>
-                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-green-500 rounded-full blur-3xl"></div>
-              </div>
-              
-              <div className="relative z-10 flex flex-col items-center text-center">
-                <motion.div 
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-                  className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mb-4 ring-4 ring-green-500/30"
-                >
-                  <CheckCircle2 className="w-8 h-8 text-green-400" />
-                </motion.div>
-                <h2 className="text-2xl font-bold text-white mb-2 tracking-tight">Order Successful!</h2>
-                <p className="text-gray-300 text-sm">
-                  Your order has been placed and is being processed.
-                </p>
-              </div>
-            </div>
-            
-            {/* Scrollable Receipt Area */}
-            <div className="overflow-y-auto p-6 flex-grow min-h-0 custom-scrollbar">
-              {successOrderData && (
-                <div id="receipt-content" className="space-y-6">
-                  
-                  {/* Order Details Grid */}
-                  <div className="grid grid-cols-2 gap-4 p-4 bg-secondary/30 dark:bg-input/20 rounded-lg border border-border/50">
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Order ID</div>
-                      <div className="font-semibold text-foreground">#{successOrderData.id || "N/A"}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Date</div>
-                      <div className="font-semibold text-sm text-foreground">{new Date().toLocaleDateString()}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Type</div>
-                      <div className="font-semibold capitalize text-foreground">{successOrderData.order_type || "N/A"}</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Payment</div>
-                      <div className="font-semibold capitalize text-cyellow">{successOrderData.payment?.payment_method || "N/A"}</div>
-                    </div>
-                  </div>
-                  
-                  {/* Customer Details */}
-                  <div className="p-4 bg-secondary/30 dark:bg-input/20 rounded-lg border border-border/50">
-                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 border-b border-border/50 pb-1">Customer Info</div>
-                    <div className="space-y-1 mt-2">
-                      <div className="text-sm font-medium text-foreground">
-                        {successOrderData.customer_full_name || successOrderData.customer?.full_name || "N/A"}
-                      </div>
-                      <div className="text-sm text-muted-foreground flex items-center gap-2">
-                        <span>{successOrderData.customer_number || successOrderData.customer?.number || "N/A"}</span>
-                      </div>
-                      {successOrderData.customer?.email && (
-                        <div className="text-sm text-muted-foreground">{successOrderData.customer.email}</div>
-                      )}
-                      {(successOrderData.delivery_address || successOrderData.delivery) && successOrderData.order_type === "delivery" && (
-                        <div className="text-sm text-muted-foreground mt-2 pt-2 border-t border-border/50">
-                          {successOrderData.delivery?.door_no && <span>{successOrderData.delivery.door_no}, </span>}
-                          {successOrderData.delivery?.address_line_1 || successOrderData.delivery_address || ""}
-                          {successOrderData.delivery?.postal_code && <span><br />{successOrderData.delivery.postal_code}</span>}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {/* Items List */}
-                  <div>
-                    <div className="text-sm font-semibold mb-3 border-b border-dashed border-border pb-2 text-foreground">Order Summary</div>
-                    <div className="space-y-3">
-                      {successOrderData.items?.map((item: any, idx: number) => (
-                        <div key={idx} className="flex justify-between items-start text-sm">
-                          <div className="flex gap-2">
-                            <span>{item.name}</span>
-                            {item.variant?.name && <span className="text-xs text-muted-foreground block mt-0.5">{item.variant.name}</span>}
-                            <span className="font-medium text-muted-foreground">x{item.quantity}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  {/* Totals */}
-                  <div className="border-t border-dashed border-border pt-4 space-y-2">
-                    <div className="flex justify-between text-sm text-muted-foreground">
-                      <span>Subtotal</span>
-                      <span className="text-foreground">£{parseFloat(successOrderData.subtotal || 0).toFixed(2)}</span>
-                    </div>
-                    {successOrderData.discount_total > 0 && (
-                      <div className="flex justify-between text-sm text-green-500">
-                        <span>Discount</span>
-                        <span>-£{parseFloat(successOrderData.discount_total || 0).toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-lg font-bold pt-2 border-t border-border">
-                      <span className="text-foreground">Total</span>
-                      <span className="text-cyellow">£{parseFloat(successOrderData.order_total || successOrderData.total_price || 0).toFixed(2)}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-            
-            {/* Actions Footer */}
-            <div className="p-5 bg-secondary/10 dark:bg-black/20 border-t border-border flex flex-col sm:flex-row gap-3 flex-shrink-0">
-              <Button 
-                variant="outline" 
-                className="flex-1 w-full h-11 border-border hover:bg-secondary text-foreground"
-                onClick={() => {
-                  const printIframe = document.createElement('iframe');
-                  printIframe.style.position = 'absolute';
-                  printIframe.style.top = '-10000px';
-                  document.body.appendChild(printIframe);
-                  
-                  const doc = printIframe.contentWindow?.document;
-                  if (doc) {
-                    doc.open();
-                    doc.write(`
-                      <html>
-                        <head>
-                          <title>Receipt - Order #${successOrderData?.id || ''}</title>
-                          <style>
-                            body { font-family: system-ui, -apple-system, sans-serif; padding: 20px; color: #333; }
-                            .receipt { max-width: 400px; margin: 0 auto; border: 1px solid #eee; padding: 20px; border-radius: 8px; }
-                            .header { text-align: center; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
-                            .header h2 { margin: 0 0 5px 0; }
-                            .header p { margin: 0; color: #666; font-size: 14px; }
-                            .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
-                            .row .label { color: #666; }
-                            .section { margin-top: 20px; padding-top: 20px; border-top: 1px dashed #ccc; }
-                            .section-title { font-weight: bold; margin-bottom: 10px; font-size: 14px; }
-                            .item { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
-                            .total-row { display: flex; justify-content: space-between; margin-top: 15px; padding-top: 15px; border-top: 1px solid #333; font-weight: bold; font-size: 16px; }
-                          </style>
-                        </head>
-                        <body>
-                          <div class="receipt">
-                            <div class="header">
-                              <h2>Order Receipt</h2>
-                              <p>${new Date().toLocaleString()}</p>
-                            </div>
-                            
-                            <div class="row">
-                              <span class="label">Order ID:</span>
-                              <span>#${successOrderData?.id || "N/A"}</span>
-                            </div>
-                            <div class="row">
-                              <span class="label">Type:</span>
-                              <span style="text-transform: capitalize;">${successOrderData?.order_type || "N/A"}</span>
-                            </div>
-                            <div class="row">
-                              <span class="label">Payment:</span>
-                              <span style="text-transform: capitalize;">${successOrderData?.payment?.payment_method || "N/A"}</span>
-                            </div>
-                          
-                          <div class="section">
-                            <div class="section-title">Customer Info</div>
-                            <div class="row">
-                              <span class="label">Name:</span>
-                              <span>${successOrderData?.customer_full_name || successOrderData?.customer?.full_name || "N/A"}</span>
-                            </div>
-                            <div class="row">
-                              <span class="label">Phone:</span>
-                              <span>${successOrderData?.customer_number || successOrderData?.customer?.number || "N/A"}</span>
-                            </div>
-                            ${(successOrderData?.delivery_address || successOrderData?.delivery) && successOrderData?.order_type === "delivery" ? `
-                              <div class="row" style="align-items: flex-start;">
-                                <span class="label">Address:</span>
-                                <span style="text-align: right; max-width: 60%;">
-                                  ${successOrderData.delivery?.door_no ? `${successOrderData.delivery.door_no}, ` : ""}
-                                  ${successOrderData.delivery?.address_line_1 || successOrderData.delivery_address || ""}
-                                  ${successOrderData.delivery?.postal_code ? `<br>${successOrderData.delivery.postal_code}` : ""}
-                                </span>
-                              </div>
-                            ` : ""}
-                          </div>
-                          
-                          <div class="section">
-                            <div class="section-title">Items</div>
-                              ${successOrderData?.items?.map((item: any) => `
-                                <div class="item">
-                                  <span>${item.quantity}x ${item.name} ${item.variant?.name ? `(${item.variant.name})` : ""}</span>
-                                </div>
-                              `).join('')}
-                            </div>
-                            
-                            <div class="section">
-                              <div class="row">
-                                <span class="label">Subtotal:</span>
-                                <span>£${parseFloat(successOrderData?.subtotal || 0).toFixed(2)}</span>
-                              </div>
-                              ${successOrderData?.discount_total > 0 ? `
-                                <div class="row" style="color: green;">
-                                  <span>Discount:</span>
-                                  <span>-£${parseFloat(successOrderData?.discount_total || 0).toFixed(2)}</span>
-                                </div>
-                              ` : ''}
-                              <div class="total-row">
-                                <span>Total:</span>
-                                <span>£${parseFloat(successOrderData?.order_total || successOrderData?.total_price || 0).toFixed(2)}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </body>
-                      </html>
-                    `);
-                    doc.close();
-                    
-                    printIframe.contentWindow?.focus();
-                    setTimeout(() => {
-                      printIframe.contentWindow?.print();
-                      setTimeout(() => {
-                        if (document.body.contains(printIframe)) {
-                          document.body.removeChild(printIframe);
-                        }
-                      }, 1000);
-                    }, 250);
-                  }
-                }}
-              >
-                <Download className="w-4 h-4 mr-2" />
-                Receipt
-              </Button>
-              <Button 
-                className="flex-1 w-full h-11 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold font-medium"
-                onClick={() => {
-                  setShowSuccessPopup(false);
-                  router.push(`/`);
-                }}
-              >
-                Back to Menu
-              </Button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </>
-  );
+    <OrderSuccessModal
+      isOpen={showSuccessPopup}
+      orderData={successOrderData}
+      onClose={() => {
+        setShowSuccessPopup(false);
+        router.push(`/qr/${unique_id}`);
+      }}
+    />
+  </>
+);
 }

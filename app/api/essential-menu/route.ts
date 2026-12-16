@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/menu_item/${itemId}/essentials`;
   const response = await fetch(apiUrl, {
     method: "GET",

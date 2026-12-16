@@ -58,8 +58,93 @@ export const fullDashedBorder = (
 });
 
 export const formatLabel = (s: string): string => {
-  return s?.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  if (!s) return "";
+  return s
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/(?:^|\s|-|\/|"|')([a-z])/g, (match) => match.toUpperCase())
+    .trim();
 };
+
+export const toTitleCase = formatLabel;
+
+
+const currencyLocaleMap: Record<string, string> = {
+  GBP: "en-GB",
+  USD: "en-US",
+  EUR: "de-DE",
+  BDT: "bn-BD",
+};
+
+const currencySymbolMap: Record<string, string> = {
+  GBP: "£",
+  USD: "$",
+  EUR: "€",
+  BDT: "৳",
+};
+
+/**
+ * Resolve active currency.
+ * Priority: explicit arg → NEXT_PUBLIC_CURRENCY → window settings → GBP
+ */
+export function getActiveCurrency(currency?: string): string {
+  if (currency) return String(currency).toUpperCase();
+
+  const envCurrency = process.env.NEXT_PUBLIC_CURRENCY?.trim();
+  if (envCurrency) return envCurrency.toUpperCase();
+
+  if (typeof window !== "undefined") {
+    try {
+      const settings = (window as any).__SETTINGS_DATA__;
+      const fromSettings =
+        settings?.restaurantSettings?.currency ||
+        settings?.config?.setting?.currency ||
+        settings?.config?.setting?.restaurant?.currency ||
+        settings?.currency;
+      if (fromSettings) return String(fromSettings).toUpperCase();
+    } catch {
+      // ignore
+    }
+  }
+
+  return "GBP";
+}
+
+/**
+ * Format a monetary value using the restaurant currency (GBP / USD / EUR / …).
+ * Call with no value to get just the currency symbol: formatCurrency() → "£" | "$" | "€"
+ */
+export function formatCurrency(
+  value?: number | string,
+  currency?: string,
+): string {
+  const activeCurrency = getActiveCurrency(currency);
+  const locale = currencyLocaleMap[activeCurrency] || "en-GB";
+
+  if (value === undefined) {
+    try {
+      const parts = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: activeCurrency,
+      }).formatToParts(0);
+      const symbol = parts.find((part) => part.type === "currency")?.value;
+      if (symbol) return symbol;
+    } catch {
+      // fallback below
+    }
+    return currencySymbolMap[activeCurrency] || "£";
+  }
+
+  const number = Number(value);
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: activeCurrency,
+  }).format(Number.isNaN(number) ? 0 : number);
+}
+
+export const getCurrencySymbol = (currency?: string): string =>
+  formatCurrency(undefined, currency);
+
 
 export function calculateVAT(
   amount: number,
@@ -100,6 +185,61 @@ export function calculateVAT(
   }
   return { type, net, vatAmount, totalWithVAT };
 }
+
+export function getWeightedVatRate(items: any[]): number {
+  let weighted = 0;
+  let weight = 0;
+  for (const item of items || []) {
+    const amount = Number(item?.price || 0) * Number(item?.quantity || 0);
+    const rate = Number(item?.main_item?.vat || 0);
+    if (amount > 0 && rate > 0) {
+      weighted += rate * amount;
+      weight += amount;
+    }
+  }
+  return weight > 0 ? weighted / weight : 0;
+}
+
+/**
+ * Pickup only: VAT on (subtotal + service charge - discount).
+ * Delivery quotes/logic are left untouched.
+ */
+export function applyPickupServiceChargeVat<
+  T extends { subtotal: number; totalVatAmount: number; finalTotal: number },
+>(
+  breakdown: T,
+  opts: {
+    deliveryType?: string | null;
+    serviceCharge?: number | null;
+    discount?: number | null;
+    isVatEnabled?: boolean;
+    items?: any[];
+  },
+): T {
+  if (opts.deliveryType !== "pickup" || !opts.isVatEnabled) {
+    return breakdown;
+  }
+
+  const rate = getWeightedVatRate(opts.items || []);
+  if (rate <= 0) return breakdown;
+
+  const serviceCharge = Number(opts.serviceCharge || 0);
+  const discount = Number(opts.discount || 0);
+  if (serviceCharge <= 0 && discount <= 0) {
+    return breakdown;
+  }
+
+  const subtotal = Number(breakdown.subtotal || 0);
+  const taxableBase = Math.max(0, subtotal + serviceCharge - discount);
+  const vatAmount = calculateVAT(taxableBase, rate, "exclusive").vatAmount;
+
+  return {
+    ...breakdown,
+    totalVatAmount: vatAmount,
+    finalTotal: parseFloat((subtotal + vatAmount).toFixed(2)),
+  };
+}
+
 
 // export const handleLogout = (): void => {
 //   if (isLoggingOut) return;

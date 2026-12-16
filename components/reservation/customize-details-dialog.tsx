@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Minus, Plus } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useState, useMemo, useCallback } from "react";
 import { addItem } from "@/redux/slices/cart-slice";
 import { fetchEssentialMenu } from "@/redux/slices/essentail-menu-slice";
@@ -16,10 +16,10 @@ import { useCartAnimation } from "@/providers/cart-animation-provider";
 // Section Header with Line
 const SectionHeader = ({ title }: { title: string }) => (
   <div className="flex items-center gap-4 my-2.5">
-    <h4 className="text-cyellow text-base font-black uppercase tracking-wider whitespace-nowrap">
+    <h4 className="text-[#C08C5D] text-lg font-medium whitespace-nowrap">
       {title}
     </h4>
-    <div className="h-px w-full bg-secondary/60" />
+    <div className="h-px w-full bg-gray-100 dark:bg-zinc-800" />
   </div>
 );
 
@@ -52,17 +52,17 @@ const OptionCard = ({
   <div
     onClick={() => !disabled && onClick?.()}
     className={cn(
-      "relative flex flex-col justify-center px-4 py-2 rounded-md border bg-secondary/40 cursor-pointer transition-all",
+      "relative flex flex-col justify-center px-4 py-2 rounded-md border bg-white dark:bg-zinc-900 cursor-pointer transition-all",
       disabled
-        ? "border-border/50 bg-muted/40 cursor-not-allowed opacity-60"
+        ? "border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/50 cursor-not-allowed opacity-60"
         : selected
-          ? "border-[var(--color-cyellow)] shadow-sm"
-          : "border-border/50 hover:border-cyellow/40",
+          ? "border-[#C08C5D] shadow-sm"
+          : "border-gray-200 dark:border-zinc-800 hover:border-gray-300",
     )}
   >
     {selected && !disabled && (
-      <div className="absolute top-2 right-2 text-[var(--color-cyellow)]">
-        <div className="rounded-full border border-[var(--color-cyellow)] w-4 h-4 flex items-center justify-center">
+      <div className="absolute top-2 right-2 text-[#C08C5D]">
+        <div className="rounded-full border border-[#C08C5D] w-4 h-4 flex items-center justify-center">
           <Check className="w-3 h-3" />
         </div>
       </div>
@@ -70,7 +70,7 @@ const OptionCard = ({
     <div className="relative group">
       <span
         className={cn(
-          "block truncate text-foreground font-bold font-medium text-sm md:text-base",
+          "block truncate text-gray-700 dark:text-gray-200 font-medium text-sm md:text-base",
           removed ? "line-through text-gray-400" : "",
         )}
       >
@@ -113,8 +113,8 @@ const PillOption = ({
     className={cn(
       "px-6 py-1.5 rounded-full text-sm font-medium cursor-pointer text-center transition-colors",
       selected
-        ? "bg-cyellow text-cblack font-bold shadow-sm"
-        : "bg-secondary/80 text-muted-foreground hover:bg-gray-300",
+        ? "bg-[#C08C5D] text-white"
+        : "bg-gray-200 dark:bg-zinc-800 text-gray-500 dark:text-gray-400 hover:bg-gray-300",
     )}
   >
     {label}
@@ -806,10 +806,10 @@ export default function CustomizeButton({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 bg-card text-card-foreground border border-border/60 shadow-2xl sm:rounded-3xl overflow-hidden flex flex-col max-h-[90vh]">
+        <DialogContent className="sm:max-w-3xl w-full p-0 gap-0 bg-white dark:bg-zinc-950 border-none shadow-2xl sm:rounded-xl overflow-hidden flex flex-col max-h-[90vh]">
           {/* Header */}
           <div className="px-6 pt-6 pb-2 flex items-center justify-between shrink-0">
-            <DialogTitle className="text-2xl font-bold text-foreground font-black uppercase tracking-tight">
+            <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-gray-100">
               {displayName || "Item"} Details
             </DialogTitle>
             {/* Close button is automatically provided by DialogContent, but we rely on default positioning */}
@@ -841,14 +841,14 @@ export default function CustomizeButton({
 
                   {foodItem?.alcohol_percentage == 0 && (
                     <div className="absolute top-3 left-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center backdrop-blur-sm">
-                      <span className="text-[var(--color-cyellow)] font-bold text-xs">
+                      <span className="text-[#C08C5D] font-bold text-xs">
                         H
                       </span>
                     </div>
                   )}
 
                   <div className="absolute bottom-3 right-3 bg-black/70 px-3 py-1 rounded-md backdrop-blur-sm">
-                    <span className="text-cyellow font-bold font-medium text-xs">
+                    <span className="text-[#FBBF24] font-medium text-xs">
                       {calorie} Kcal
                     </span>
                   </div>
@@ -857,21 +857,20 @@ export default function CustomizeButton({
 
               {/* Info */}
               <div className="flex flex-col gap-3">
-                <h3 className="text-xl font-medium text-[var(--color-cyellow)]">
-                  £
-                  {(
+                <h3 className="text-xl font-medium text-[#C08C5D]">
+                  {formatCurrency(
                     selectedVariantData?.in_price ||
-                    foodItem?.price ||
-                    foodItem?.in_price ||
-                    0
-                  ).toFixed(2)}
+                      foodItem?.price ||
+                      foodItem?.in_price ||
+                      0,
+                  )}
                 </h3>
                 {foodItem?.allergens && foodItem?.allergens.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {foodItem.allergens.map((allergen: any) => (
                       <span
                         key={allergen?.id}
-                        className="px-3 py-1 bg-secondary text-foreground border border-border/60 text-white text-[10px] font-bold rounded-full uppercase"
+                        className="px-3 py-1 bg-[#757575] text-white text-[10px] font-bold rounded-full uppercase"
                       >
                         {allergen?.short_name}
                       </span>
@@ -896,7 +895,7 @@ export default function CustomizeButton({
                       detail={`${variant?.calorie_amount} kcal`}
                       subLabel={
                         variant?.in_price > 0
-                          ? `£${variant?.in_price.toFixed(2)}`
+                          ? formatCurrency(variant?.in_price)
                           : "Free"
                       }
                       selected={selectedVariant === variant?.id}
@@ -913,17 +912,17 @@ export default function CustomizeButton({
                 {[1, 2].map((i) => (
                   <div key={i} className="">
                     <div className="flex items-center gap-4 my-2.5">
-                      <div className="h-6 w-24 bg-secondary/60 rounded animate-pulse" />
-                      <div className="h-px w-full bg-secondary/60" />
+                      <div className="h-6 w-24 bg-gray-100 dark:bg-zinc-800 rounded animate-pulse" />
+                      <div className="h-px w-full bg-gray-100 dark:bg-zinc-800" />
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                       {[1, 2, 3, 4].map((j) => (
                         <div
                           key={j}
-                          className="h-[68px] rounded-md bg-secondary/40 border border-border/40 animate-pulse flex flex-col justify-center px-4"
+                          className="h-[68px] rounded-md bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 animate-pulse flex flex-col justify-center px-4"
                         >
-                          <div className="h-3 w-2/3 bg-secondary/60 rounded mb-2" />
-                          <div className="h-2 w-1/3 bg-secondary/60 rounded" />
+                          <div className="h-3 w-2/3 bg-gray-100 dark:bg-zinc-800 rounded mb-2" />
+                          <div className="h-2 w-1/3 bg-gray-100 dark:bg-zinc-800 rounded" />
                         </div>
                       ))}
                     </div>
@@ -951,7 +950,7 @@ export default function CustomizeButton({
                           const subLabel = isDefault
                             ? "Free"
                             : addon?.price > 0
-                              ? `+$${parseFloat(addon?.price).toFixed(2)}`
+                              ? `+${formatCurrency(addon?.price || 0)}`
                               : "Free";
                           return (
                             <OptionCard
@@ -983,7 +982,7 @@ export default function CustomizeButton({
                         const subLabel = isDefault
                           ? "Free"
                           : base?.price > 0
-                            ? `+$${parseFloat(base?.price).toFixed(2)}`
+                            ? `+${formatCurrency(base?.price || 0)}`
                             : "Free";
                         return (
                           <OptionCard
@@ -1016,7 +1015,7 @@ export default function CustomizeButton({
                         const subLabel = isDefault
                           ? "Free"
                           : crust?.price > 0
-                            ? `+$${parseFloat(crust?.price).toFixed(2)}`
+                            ? `+${formatCurrency(crust?.price || 0)}`
                             : "Free";
                         return (
                           <OptionCard
@@ -1049,7 +1048,7 @@ export default function CustomizeButton({
                         const subLabel = isDefault
                           ? "Free"
                           : salad?.price > 0
-                            ? `+$${parseFloat(salad?.price).toFixed(2)}`
+                            ? `+${formatCurrency(salad?.price || 0)}`
                             : "Free";
                         return (
                           <OptionCard
@@ -1082,7 +1081,7 @@ export default function CustomizeButton({
                         const subLabel = isDefault
                           ? "Free"
                           : sauce?.price > 0
-                            ? `+$${parseFloat(sauce?.price).toFixed(2)}`
+                            ? `+${formatCurrency(sauce?.price || 0)}`
                             : "Free";
                         return (
                           <OptionCard
@@ -1119,7 +1118,7 @@ export default function CustomizeButton({
                           const subLabel = isDefault
                             ? "Free"
                             : topping?.price > 0
-                              ? `+$${parseFloat(topping?.price).toFixed(2)}`
+                              ? `+${formatCurrency(topping?.price || 0)}`
                               : "Free";
                           return (
                             <OptionCard
@@ -1215,14 +1214,14 @@ export default function CustomizeButton({
           </div>
 
           {/* Footer */}
-          <div className="p-6 bg-card text-card-foreground border-t border-border/40 shrink-0">
+          <div className="p-6 bg-white dark:bg-zinc-950 border-t border-gray-100 dark:border-zinc-800 shrink-0">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               {/* Quantity */}
               <div className="flex items-center gap-4 w-full md:w-auto">
-                <span className="text-foreground font-bold font-medium">
+                <span className="text-gray-700 dark:text-gray-300 font-medium">
                   Quantity
                 </span>
-                <div className="flex items-center bg-cyellow rounded-xl text-cblack font-black h-12 shadow-sm">
+                <div className="flex items-center bg-[#C08C5D] rounded-md text-white h-12">
                   <button
                     onClick={() => handleQuantityChange(-1)}
                     disabled={quantity <= 1}
@@ -1244,8 +1243,8 @@ export default function CustomizeButton({
               </div>
 
               {/* Total Price */}
-              <div className="text-cyellow text-2xl font-black">
-                £ {totalPrice}
+              <div className="text-[#C08C5D] text-2xl font-medium">
+                {formatCurrency(totalPrice)}
               </div>
 
               {/* Add to Cart */}
@@ -1254,7 +1253,7 @@ export default function CustomizeButton({
                   handleAddToCart();
                   triggerAddToCartAnimation(e, foodItem?.file_manager_url);
                 }}
-                className="w-full md:w-auto px-10 h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-black uppercase tracking-wider text-base rounded-xl shadow-pizza transition-all hover:scale-[1.02] cursor-pointer"
+                className="w-full md:w-auto px-10 h-12 bg-[#C08C5D] hover:bg-[#a6764b] text-white text-lg rounded-md transition-colors"
               >
                 Add to Cart
               </Button>

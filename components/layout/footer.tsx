@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Separator } from "@/components/ui/separator";
 import { MotionDiv } from "@/components/ui/motion";
@@ -9,6 +10,35 @@ import { Facebook, Instagram, Linkedin, MapPin, Phone, Mail, Clock } from "lucid
 
 export default function Footer() {
   const settings = useSelector((state: any) => state.allSettings.config);
+  const [outletAddress, setOutletAddress] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchAddress = async () => {
+      const stored = localStorage.getItem("user_outlet_preference");
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (parsed?.outlet?.address) {
+            setOutletAddress(parsed.outlet.address);
+            return;
+          }
+        } catch (e) {}
+      }
+      try {
+        const res = await fetch("/api/outlets", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          const outlets = json?.data?.outlets || [];
+          const curId = json?.data?.current_restaurant_id;
+          const matched = outlets.find((o: any) => String(o.id) === String(curId)) || outlets[0];
+          if (matched?.address) {
+            setOutletAddress(matched.address);
+          }
+        }
+      } catch (e) {}
+    };
+    fetchAddress();
+  }, []);
 
   return (
     <footer className="w-full bg-cblack text-white/80 pt-16 pb-8 font-sans antialiased border-t border-border/30 food-pattern-bg">
@@ -97,13 +127,14 @@ export default function Footer() {
           </div>
 
           {/* Column 3: Contact Us */}
-          <div className="lg:col-span-2 flex flex-col gap-5">
+          <div className="lg:col-span-2 flex flex-col gap-5 min-w-0">
             <h3 className="text-sm font-black uppercase tracking-widest text-white">Contact Us</h3>
-            <div className="flex flex-col gap-3 text-xs text-white/70">
+            <div className="flex flex-col gap-3 text-xs text-white/70 min-w-0">
               <p className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-cyellow shrink-0 mt-0.5" />
-                <span>
+                <span className="break-words">
                   {settings?.setting?.restaurant?.address ||
+                    outletAddress ||
                     "No address available"}
                 </span>
               </p>
@@ -113,9 +144,9 @@ export default function Footer() {
                   {settings?.setting?.restaurant?.phone || "No phone available"}
                 </span>
               </p>
-              <p className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-cyellow shrink-0" />
-                <span>
+              <p className="flex items-start gap-2 min-w-0">
+                <Mail className="w-3.5 h-3.5 text-cyellow shrink-0 mt-0.5" />
+                <span className="break-all">
                   {settings?.setting?.restaurant?.email || "No email available"}
                 </span>
               </p>
@@ -123,19 +154,10 @@ export default function Footer() {
           </div>
 
           {/* Column 4: Links */}
-          <div className="lg:col-span-2 flex flex-col gap-3 lg:items-start lg:pl-4">
+          <div className="lg:col-span-2 flex flex-col gap-3 lg:items-start lg:pl-4 min-w-0">
             <div className="flex flex-col gap-2.5 text-xs text-white/70">
               <Link href="/" className="hover:text-cyellow transition-colors">
                 Home
-              </Link>
-              <Link href="/menu" className="hover:text-cyellow transition-colors">
-                Menu
-              </Link>
-              <Link
-                href="/contact"
-                className="hover:text-cyellow transition-colors"
-              >
-                Contact Us
               </Link>
               <Link
                 href="/about"
@@ -154,6 +176,12 @@ export default function Footer() {
                 className="hover:text-cyellow transition-colors"
               >
                 Terms & Conditions
+              </Link>
+              <Link
+                href="/terms-of-use"
+                className="hover:text-cyellow transition-colors"
+              >
+                Terms of Use
               </Link>
               <Link
                 href="/cookie-policy"

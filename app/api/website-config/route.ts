@@ -4,7 +4,7 @@ import { getErrorMessage } from "@/lib/api/get-error-message";
 import { baseUrl, getApiHeaders } from "@/lib/https";
 
 export async function GET() {
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || '1';
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || '1';
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/website-config`;
   const response = await fetch(apiUrl, {
     method: "GET",
@@ -12,7 +12,7 @@ export async function GET() {
       "Content-Type": "application/json",
       ...getApiHeaders(),
     },
-    next: { revalidate: 300 },
+    cache: "no-store",
   });
 
   if (!response.ok) {

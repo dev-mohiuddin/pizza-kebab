@@ -4,7 +4,7 @@ import { baseUrl, getApiHeaders } from "@/lib/https";
 
 export async function POST(req: NextRequest) {
   const payload = await req.json();
-  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || "1";
+  const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
   const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/reservations`;
 
   if (process.env.NODE_ENV !== "production") {

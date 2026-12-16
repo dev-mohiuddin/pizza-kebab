@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  Utensils,
   ShoppingBag,
   Tag,
   BadgePercent,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatCurrency } from "@/lib/utils";
 
 interface QrItem {
   id: number;
@@ -233,7 +235,7 @@ export default function QrLandingPage({
                     transition={{ delay: 0.3, duration: 0.5, type: "spring" }}
                     className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-cyellow/30 to-cyellow/10 border border-cyellow/20 flex items-center justify-center backdrop-blur-sm"
                   >
-                    <BadgePercent className="w-8 h-8 text-cyellow" />
+                    <Utensils className="w-8 h-8 text-cyellow" />
                   </motion.div>
 
                   {/* Offer title */}
@@ -267,11 +269,11 @@ export default function QrLandingPage({
                   >
                     {hasDiscount && (
                       <span className="text-gray-400 line-through text-lg">
-                        £{originalPrice.toFixed(2)}
+                        {formatCurrency(originalPrice)}
                       </span>
                     )}
                     <span className="text-3xl font-bold text-cyellow">
-                      £{discountPrice.toFixed(2)}
+                      {formatCurrency(discountPrice)}
                     </span>
                   </motion.div>
 
@@ -285,7 +287,7 @@ export default function QrLandingPage({
                     >
                       <BadgePercent className="w-4 h-4 text-green-400" />
                       <span className="text-green-400 text-sm font-medium">
-                        Save £{savings.toFixed(2)} ({savingsPercent}% off)
+                        Save {formatCurrency(savings)} ({savingsPercent}% off)
                       </span>
                     </motion.div>
                   )}
@@ -364,7 +366,7 @@ export default function QrLandingPage({
                   <Button
                     id="qr-order-now-btn"
                     onClick={handleOrderNow}
-                    className="w-full h-14 bg-gradient-to-r from-cyellow to-amber-500 hover:from-cyellow/90 hover:to-amber-500/90 text-cblack font-black uppercase text-lg font-semibold rounded-xl shadow-lg shadow-cyellow/20 hover:shadow-cyellow/30 transition-all duration-300 group"
+                    className="w-full h-14 bg-gradient-to-r from-cyellow to-[#c8935f] hover:from-[#a6764b] hover:to-[#b5824e] text-white text-lg font-semibold rounded-xl shadow-lg shadow-cyellow/20 hover:shadow-cyellow/30 transition-all duration-300 group"
                   >
                     <ShoppingBag className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
                     Order Now

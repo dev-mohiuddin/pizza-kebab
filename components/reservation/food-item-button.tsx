@@ -23,6 +23,11 @@ export const FoodItemButtonSkeleton = () => (
 const FoodItemButton = ({ foodItem }: { foodItem: any }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  if (Number(foodItem?.items_count || 0) <= 0) {
+    return null;
+  }
+
   const active = pathname === `/reservation/${foodItem.slug}`;
   const icon = categoryIconMap[foodItem.slug] || (
     <Utensils className="w-4 h-4" />

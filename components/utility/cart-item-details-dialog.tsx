@@ -2,7 +2,7 @@
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import Image from "next/image";
-import { foodPlaceholder } from "@/public";
+import { formatCurrency } from "@/lib/utils";
 
 interface CartItemDetailsDialogProps {
   cartItem: any;
@@ -22,10 +22,10 @@ export default function CartItemDetailsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl p-0 gap-0 bg-card text-card-foreground border border-border/60 shadow-2xl sm:rounded-3xl overflow-hidden block">
+      <DialogContent className="sm:max-w-3xl p-0 gap-0 bg-white dark:bg-zinc-950 border-none shadow-xl sm:rounded-xl overflow-hidden block">
         {/* Header Section */}
         <div className="px-6 pt-6 pb-2 flex items-center justify-between">
-          <DialogTitle className="text-2xl font-bold text-foreground font-black uppercase tracking-tight">
+          <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-gray-100">
             {displayName || "Product"} Details
           </DialogTitle>
         </div>
@@ -36,20 +36,28 @@ export default function CartItemDetailsDialog({
           <div className="flex flex-col md:flex-row gap-6">
             {/* Image Container */}
             <div className="relative w-full md:w-72 shrink-0">
-              <div className="aspect-square w-full rounded-lg overflow-hidden relative group bg-muted/20">
-                <Image
-                  src={foodItem?.file_manager_url || foodPlaceholder.src}
-                  alt={foodItem?.name || "Food Item"}
-                  fill
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  priority={false}
-                />
+              <div className="aspect-square w-full rounded-lg overflow-hidden relative group">
+                {foodItem?.file_manager_url ? (
+                  <Image
+                    src={foodItem?.file_manager_url}
+                    alt={foodItem?.name}
+                    fill
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    priority={false}
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-black/50">
+                    <span className="mt-2 text-lg font-semibold">
+                      Image not available
+                    </span>
+                  </div>
+                )}
 
                 {/* Badge: H (Top Left) */}
                 {foodItem?.alcohol_percentage == 0 && (
                   <div className="absolute top-3 left-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center backdrop-blur-sm">
-                    <span className="text-[var(--color-cyellow)] font-bold text-xs">H</span>
+                    <span className="text-[#C08C5D] font-bold text-xs">H</span>
                   </div>
                 )}
               </div>
@@ -57,9 +65,9 @@ export default function CartItemDetailsDialog({
 
             {/* Right Side Info */}
             <div className="flex flex-col gap-4">
-              <h3 className="text-xl font-medium text-[var(--color-cyellow)]">
-                £{price} × {cartItem?.quantity} = £
-                {(price * cartItem?.quantity).toFixed(2)}
+              <h3 className="text-xl font-medium text-[#C08C5D]">
+                {formatCurrency(price)} × {cartItem?.quantity} ={" "}
+                {formatCurrency(Number(price) * Number(cartItem?.quantity || 0))}
               </h3>
 
               {/* Tags Row */}
@@ -68,7 +76,7 @@ export default function CartItemDetailsDialog({
                   {foodItem?.allergens?.map((tag: any) => (
                     <span
                       key={tag.id || tag}
-                      className="px-3 py-1 bg-secondary text-foreground border border-border/60 text-white text-[10px] font-bold rounded-full uppercase tracking-wide"
+                      className="px-3 py-1 bg-[#757575] text-white text-[10px] font-bold rounded-full uppercase tracking-wide"
                     >
                       {tag.name || `Allergen ${tag}`}
                     </span>
@@ -88,7 +96,7 @@ export default function CartItemDetailsDialog({
             {/* Size */}
             {cartItem?.selectedVariant && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Size</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Size</h4>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-gray-800 dark:text-gray-200 text-[15px]">
                     {foodItem?.selectedVariant?.name || "Regular"}
@@ -99,7 +107,7 @@ export default function CartItemDetailsDialog({
 
             {/* Quantity */}
             <div className="space-y-1.5">
-              <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Quantity</h4>
+              <h4 className="text-[#C08C5D] text-lg font-medium">Quantity</h4>
               <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                 {cartItem?.quantity}
               </p>
@@ -108,7 +116,7 @@ export default function CartItemDetailsDialog({
             {/* Ingredients */}
             {cartItem?.ingredients && cartItem?.ingredients?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                <h4 className="text-[#C08C5D] text-lg font-medium">
                   Ingredients
                 </h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -125,15 +133,15 @@ export default function CartItemDetailsDialog({
             {/* combo-Items */}
             {cartItem?.combo_items && cartItem?.combo_items?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                <h4 className="text-[#C08C5D] text-lg font-medium">
                   Combo Items
                 </h4>
                 <div className="text-gray-800 dark:text-gray-200 text-[15px] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {cartItem?.combo_items?.map((combo_item: any, val: number) => (
-                    <div  key={val} className="relative flex flex-col justify-center px-4 py-3.5 rounded-md border bg-secondary/40 border-border/60 hover:border-cyellow/50 hover:border-cyellow/40 cursor-pointer transition-all">
+                    <div  key={val} className="relative flex flex-col justify-center px-4 py-3.5 rounded-md border bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 hover:border-gray-300 cursor-pointer transition-all">
                       {/* Main Label */}
                       <div className="relative group">
-                        <span className="block truncate text-foreground font-bold font-medium text-sm md:text-base">
+                        <span className="block truncate text-gray-700 dark:text-gray-200 font-medium text-sm md:text-base">
                           {combo_item?.display_name}
                         </span>
 
@@ -164,7 +172,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.add_ons?.length > 0 ||
               cartItem?.extraAddon?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Add-ons</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Add-ons</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.add_ons?.map((addon: any) => ({
@@ -174,7 +182,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraAddon?.map((addon: any) => ({
                       name: addon?.name,
-                      label: `(+£${addon?.price || "0"})`,
+                      label: `(+${formatCurrency(addon?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -200,7 +208,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.bases?.length > 0 ||
               cartItem?.extraBases?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Bases</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Bases</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.bases?.map((base: any) => ({
@@ -210,7 +218,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraBases?.map((base: any) => ({
                       name: base?.name,
-                      label: `(+£${base?.price || "0"})`,
+                      label: `(+${formatCurrency(base?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -236,7 +244,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.crusts?.length > 0 ||
               cartItem?.extraCrusts?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Crusts</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Crusts</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.crusts?.map((crust: any) => ({
@@ -246,7 +254,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraCrusts?.map((crust: any) => ({
                       name: crust?.name,
-                      label: `(+£${crust?.price || "0"})`,
+                      label: `(+${formatCurrency(crust?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -272,7 +280,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.salads?.length > 0 ||
               cartItem?.extraSalads?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Salads</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Salads</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.salads?.map((salad: any) => ({
@@ -282,7 +290,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraSalads?.map((salad: any) => ({
                       name: salad?.name,
-                      label: `(+£${salad?.price || "0"})`,
+                      label: `(+${formatCurrency(salad?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -308,7 +316,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.sauces?.length > 0 ||
               cartItem?.extraSauces?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Sauces</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Sauces</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.sauces?.map((sauce: any) => ({
@@ -318,7 +326,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraSauces?.map((sauce: any) => ({
                       name: sauce?.name,
-                      label: `(+£${sauce?.price || "0"})`,
+                      label: `(+${formatCurrency(sauce?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -344,7 +352,7 @@ export default function CartItemDetailsDialog({
             {(cartItem?.toppings?.length > 0 ||
               cartItem?.extraToppings?.length > 0) && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">Toppings</h4>
+                <h4 className="text-[#C08C5D] text-lg font-medium">Toppings</h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
                   {[
                     ...(cartItem?.toppings?.map((topping: any) => ({
@@ -354,7 +362,7 @@ export default function CartItemDetailsDialog({
                     })) || []),
                     ...(cartItem?.extraToppings?.map((topping: any) => ({
                       name: topping?.name,
-                      label: `(+£${topping?.price || "0"})`,
+                      label: `(+${formatCurrency(topping?.price || 0)})`,
                       canceled: false,
                     })) || []),
                   ].map((item: any, idx: number) => (
@@ -379,7 +387,7 @@ export default function CartItemDetailsDialog({
             {/* Modifiers */}
             {cartItem?.modifiers && cartItem?.modifiers?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                <h4 className="text-[#C08C5D] text-lg font-medium">
                   Modifiers
                 </h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">
@@ -402,7 +410,7 @@ export default function CartItemDetailsDialog({
             {/* Allergens */}
             {cartItem?.allergens && cartItem?.allergens?.length > 0 && (
               <div className="space-y-1.5">
-                <h4 className="text-cyellow text-base font-black uppercase tracking-wider">
+                <h4 className="text-[#C08C5D] text-lg font-medium">
                   Allergens
                 </h4>
                 <p className="text-gray-800 dark:text-gray-200 text-[15px]">

@@ -443,7 +443,7 @@ export default function OutletPopup() {
               <Button
                 type="submit"
                 disabled={isSubmitting || !outlets.length || !outletId}
-                className="h-10 sm:h-12 w-full bg-cyellow hover:bg-cyellow/90 text-cblack text-sm sm:text-base font-black uppercase tracking-wider rounded-xl shadow-pizza transition-all disabled:cursor-not-allowed disabled:opacity-70"
+                className="h-10 sm:h-12 w-full bg-[#B58258] text-sm sm:text-base font-semibold text-white transition-colors hover:bg-[#9c6f4a] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isSubmitting ? "Checking availability..." : "Continue"}
               </Button>

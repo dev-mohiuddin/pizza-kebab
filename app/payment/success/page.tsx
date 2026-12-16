@@ -6,6 +6,7 @@ import { CheckCircle2, Home, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { formatCurrency } from "@/lib/utils";
 
 function PaymentSuccessContent() {
   const searchParams = useSearchParams();
@@ -118,7 +119,7 @@ function PaymentSuccessContent() {
             {/* Home Button */}
             <Button
               asChild
-              className="w-full bg-cyellow hover:bg-cyellow/90 text-cblack font-bold"
+              className="w-full bg-cyellow hover:bg-[#a6764b] text-white"
             >
               <Link href="/" className="flex items-center justify-center gap-2">
                 <Home className="w-4 h-4" />
@@ -238,17 +239,17 @@ function PaymentSuccessContent() {
             <div className="border-t border-dashed border-border pt-4 space-y-2">
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="text-foreground">£{parseFloat(orderData.subtotal || 0).toFixed(2)}</span>
+                <span className="text-foreground">{formatCurrency(orderData.subtotal || 0)}</span>
               </div>
               {(orderData.discount_total > 0 || orderData.discount_amount > 0) && (
                 <div className="flex justify-between text-sm text-green-500">
                   <span>Discount</span>
-                  <span>-£{parseFloat(orderData.discount_total || orderData.discount_amount || 0).toFixed(2)}</span>
+                  <span>-{formatCurrency(orderData.discount_total || orderData.discount_amount || 0)}</span>
                 </div>
               )}
               <div className="flex justify-between text-lg font-bold pt-2 border-t border-border">
                 <span className="text-foreground">Total</span>
-                <span className="text-cyellow">£{parseFloat(orderData.order_total || orderData.total_price || 0).toFixed(2)}</span>
+                <span className="text-cyellow">{formatCurrency(orderData.order_total || orderData.total_price || 0)}</span>
               </div>
             </div>
           </div>
@@ -344,17 +345,17 @@ function PaymentSuccessContent() {
                         <div class="section">
                           <div class="row">
                             <span class="label">Subtotal:</span>
-                            <span>£${parseFloat(orderData?.subtotal || 0).toFixed(2)}</span>
+                            <span>${formatCurrency(orderData?.subtotal || 0)}</span>
                           </div>
                           ${(orderData?.discount_total > 0 || orderData?.discount_amount > 0) ? `
                             <div class="row" style="color: green;">
                               <span>Discount:</span>
-                              <span>-£${parseFloat(orderData?.discount_total || orderData?.discount_amount || 0).toFixed(2)}</span>
+                              <span>-${formatCurrency(orderData?.discount_total || orderData?.discount_amount || 0)}</span>
                             </div>
                           ` : ''}
                           <div class="total-row">
                             <span>Total:</span>
-                            <span>£${parseFloat(orderData?.order_total || orderData?.total_price || 0).toFixed(2)}</span>
+                            <span>${formatCurrency(orderData?.order_total || orderData?.total_price || 0)}</span>
                           </div>
                         </div>
                       </div>
@@ -379,7 +380,7 @@ function PaymentSuccessContent() {
             Receipt
           </Button>
           <Button 
-            className="flex-1 w-full h-11 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold font-medium"
+            className="flex-1 w-full h-11 bg-cyellow hover:bg-[#a6764b] text-white font-medium"
             onClick={() => {
               router.push(qrUniqueId ? `/qr/${qrUniqueId}` : "/");
             }}

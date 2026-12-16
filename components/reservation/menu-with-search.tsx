@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, use, Suspense, useEffect } from "react";
+import React, { useState, useMemo, use, Suspense, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDispatch } from "react-redux";
 import SearchArea from "./search-area";
@@ -9,8 +9,7 @@ import { useDebounce } from "@/lib/hooks";
 import { MenuSkeleton } from "../common/product-card";
 import { getMenuItemsByCtgId, getReservationDetails } from "@/lib/api/server-api";
 import { setLoading, setReservationData, setError } from "@/redux/slices/reservation-details-slice";
-import { Button } from "../ui/button";
-import { cn, formatLabel } from "@/lib/utils";
+import { cn, formatLabel, toTitleCase } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import ReservationValidationError from "./reservation-validation-error";
 
@@ -30,6 +29,18 @@ interface MenuWithSearchProps {
   menuItemId?: number;
 }
 
+export interface CategoryPathItem {
+  id: number;
+  name: string;
+}
+
+interface CategoryStep {
+  id: number;
+  name: string;
+  items: any[];
+  subCategories: any[];
+}
+
 export default function MenuWithSearch({
   menuDataPromise,
   category,
@@ -40,14 +51,16 @@ export default function MenuWithSearch({
   const searchParams = useSearchParams();
   const dispatch = useDispatch();
 
-  // States to keep SearchArea and Breadcrumb visible during Suspend
-  const [activeCategoryName, setActiveCategoryName] = useState<string | null>(
-    null,
-  );
-  const [activeSubCategoryName, setActiveSubCategoryName] = useState<
-    string | null
-  >(null);
+  const [categoryPath, setCategoryPath] = useState<CategoryPathItem[]>([]);
   const [resetKey, setResetKey] = useState(0);
+
+  const navigateRef = useRef<((index: number | null) => void) | null>(null);
+
+  // When category slug or menuItemId changes, reset path and search
+  useEffect(() => {
+    setCategoryPath([]);
+    setSearchQuery("");
+  }, [category, menuItemId]);
 
   // Fetch reservation details when component mounts and has query params
   useEffect(() => {
@@ -74,46 +87,56 @@ export default function MenuWithSearch({
     }
   }, [searchParams, dispatch]);
 
-  const handleReset = () => {
-    setActiveCategoryName(null);
-    setActiveSubCategoryName(null);
-    setResetKey((prev) => prev + 1); // Triggers internal reset in FilteredMenuContent
+  const handleBreadcrumbClick = (index: number | null) => {
+    if (navigateRef.current) {
+      navigateRef.current(index);
+    } else {
+      setCategoryPath([]);
+      setResetKey((prev) => prev + 1);
+    }
   };
 
   const breadcrumb = (
-    <div className="flex items-center gap-1.5 text-lg font-medium">
+    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      {/* Root Main Menu item - prominent and slightly larger */}
       <button
-        onClick={handleReset}
+        onClick={() => handleBreadcrumbClick(null)}
         className={cn(
-          "hover:text-cyellow transition-colors",
-          !activeCategoryName ? "text-foreground" : "text-muted-foreground",
+          "text-xl sm:text-2xl font-bold tracking-tight transition-colors cursor-pointer",
+          categoryPath.length === 0
+            ? "text-cyellow"
+            : "text-foreground hover:text-cyellow",
         )}
       >
-        {formatLabel(category)}
+        {toTitleCase(category)}
       </button>
 
-      {activeCategoryName && (
-        <>
-          <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-          <span
-            className={cn(
-              "transition-colors",
-              !activeSubCategoryName
-                ? "text-foreground"
-                : "text-muted-foreground",
-            )}
-          >
-            {activeCategoryName}
-          </span>
-        </>
-      )}
+      {categoryPath.map((step, index) => {
+        const isLast = index === categoryPath.length - 1;
+        const textSizeClass =
+          index === 0
+            ? "text-base sm:text-lg font-medium"
+            : "text-sm sm:text-base font-normal";
 
-      {activeSubCategoryName && (
-        <>
-          <ChevronRight className="h-4 w-4 text-muted-foreground/50" />
-          <span className="text-foreground">{activeSubCategoryName}</span>
-        </>
-      )}
+        return (
+          <span key={`${step.id}-${index}`} className="flex items-center gap-1.5 sm:gap-2">
+            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground/40 shrink-0" />
+            <button
+              onClick={() => handleBreadcrumbClick(index)}
+              className={cn(
+                "transition-colors text-left",
+                textSizeClass,
+                isLast
+                  ? "text-cyellow font-semibold cursor-default"
+                  : "text-muted-foreground hover:text-foreground cursor-pointer",
+              )}
+              disabled={isLast}
+            >
+              {toTitleCase(step.name)}
+            </button>
+          </span>
+        );
+      })}
     </div>
   );
 
@@ -122,23 +145,27 @@ export default function MenuWithSearch({
       {/* SearchArea stays OUTSIDE Suspense */}
       <SearchArea
         title={breadcrumb}
-        categoryName={activeSubCategoryName || activeCategoryName || category}
+        categoryName={
+          categoryPath.length > 0
+            ? toTitleCase(categoryPath[categoryPath.length - 1].name)
+            : "General Items"
+        }
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
 
       <Suspense fallback={<MenuSkeleton />}>
         <FilteredMenuContent
-          key={resetKey}
+          key={`${category}-${menuItemId}-${resetKey}`}
           menuDataPromise={menuDataPromise}
           debouncedSearch={debouncedSearch}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           category={category}
           menuItemId={menuItemId}
-          onStateChange={(cat, sub) => {
-            setActiveCategoryName(cat);
-            setActiveSubCategoryName(sub);
+          onPathChange={setCategoryPath}
+          onRegisterNavigate={(fn) => {
+            navigateRef.current = fn;
           }}
         />
       </Suspense>
@@ -153,7 +180,8 @@ function FilteredMenuContent({
   setSearchQuery,
   category,
   menuItemId,
-  onStateChange,
+  onPathChange,
+  onRegisterNavigate,
 }: {
   menuDataPromise: Promise<MenuData>;
   debouncedSearch: string;
@@ -161,11 +189,12 @@ function FilteredMenuContent({
   setSearchQuery: (query: string) => void;
   category: string;
   menuItemId?: number;
-  onStateChange: (cat: string | null, sub: string | null) => void;
+  onPathChange: (path: CategoryPathItem[]) => void;
+  onRegisterNavigate: (fn: (index: number | null) => void) => void;
 }) {
   const initialData = use(menuDataPromise);
   const searchParams = useSearchParams();
-  
+
   // Check for reservation validation errors
   if (
     initialData?.errorType === "reservation_validation" &&
@@ -182,125 +211,210 @@ function FilteredMenuContent({
   }
 
   const initialItems = initialData?.items ?? [];
-  const categories = initialData?.categories ?? [];
-  const initialSubCategories = initialData?.subCategories ?? [];
+  const initialCategories = useMemo(() => {
+    return initialData?.categories && initialData.categories.length > 0
+      ? initialData.categories
+      : initialData?.subCategories ?? [];
+  }, [initialData]);
 
-  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
-  const [activeSubCategoryId, setActiveSubCategoryId] = useState<number | null>(
-    null,
-  );
-  const [overrideItems, setOverrideItems] = useState<any[] | null>(null);
-  const [subCategories, setSubCategories] = useState<any[]>(
-    initialSubCategories,
-  );
+  const [categorySteps, setCategorySteps] = useState<CategoryStep[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [selectedCategoryItems, setSelectedCategoryItems] = useState<any[] | null>(null);
   const [isLoadingCategory, setIsLoadingCategory] = useState(false);
 
   const reservationId = searchParams.get("reservation_id");
   const reservationKey = searchParams.get("key");
 
-  const displayedItems = overrideItems ?? initialItems;
+  // In-memory cache for category and subcategory responses
+  const categoryCache = useRef<Record<number, { items: any[]; subCategories: any[] }>>({});
 
-  const filteredItems = useMemo(() => {
-    if (!debouncedSearch.trim()) return displayedItems;
-    const query = debouncedSearch.toLowerCase();
-    return displayedItems.filter((item: any) => {
-      const name = item?.name?.toLowerCase() || "";
-      const description = item?.description?.toLowerCase() || "";
-      return name.includes(query) || description.includes(query);
+  // Register navigation handler so breadcrumb clicks jump to exact level
+  useEffect(() => {
+    onRegisterNavigate((targetIndex: number | null) => {
+      if (targetIndex === null || targetIndex < 0) {
+        setCategorySteps([]);
+        setSelectedCategoryId(null);
+        setSelectedCategoryItems(null);
+        onPathChange([]);
+      } else {
+        setCategorySteps((prev) => {
+          const nextSteps = prev.slice(0, targetIndex + 1);
+          setSelectedCategoryId(null);
+          setSelectedCategoryItems(null);
+          onPathChange(nextSteps.map((s) => ({ id: s.id, name: s.name })));
+          return nextSteps;
+        });
+      }
     });
-  }, [displayedItems, debouncedSearch]);
+  }, [onRegisterNavigate, onPathChange]);
 
-  const handleAllItems = () => {
-    setActiveCategoryId(null);
-    setActiveSubCategoryId(null);
-    setOverrideItems(null);
-    onStateChange(null, null);
-    setSubCategories(initialSubCategories);
+  const handleGeneralOrParentClick = () => {
+    setSelectedCategoryId(null);
+    setSelectedCategoryItems(null);
+    if (categorySteps.length === 0) {
+      onPathChange([]);
+    } else {
+      onPathChange(categorySteps.map((s) => ({ id: s.id, name: s.name })));
+    }
   };
 
   const handleCategorySelect = async (id: number, name: string) => {
     if (!menuItemId) return;
-    setIsLoadingCategory(true);
-    setActiveCategoryId(id);
-    setActiveSubCategoryId(null);
-    onStateChange(name, null);
+    if (selectedCategoryId === id) return;
 
-    try {
-      const data = await getMenuItemsByCtgId(
-        menuItemId,
+    let fetchedItems: any[] = [];
+    let fetchedSubCategories: any[] = [];
+
+    const cached = categoryCache.current[id];
+    if (cached) {
+      fetchedItems = cached.items;
+      fetchedSubCategories = cached.subCategories;
+    } else {
+      setIsLoadingCategory(true);
+      try {
+        const data = await getMenuItemsByCtgId(
+          menuItemId,
+          id,
+          reservationId,
+          reservationKey
+        );
+        fetchedItems = data?.items ?? [];
+        fetchedSubCategories = data?.subCategories ?? [];
+
+        categoryCache.current[id] = {
+          items: fetchedItems,
+          subCategories: fetchedSubCategories,
+        };
+      } catch (error) {
+        console.error("Failed to load category items", error);
+      } finally {
+        setIsLoadingCategory(false);
+      }
+    }
+
+    if (fetchedSubCategories.length > 0) {
+      // Has subcategories -> drill down into new row level
+      const newStep: CategoryStep = {
         id,
-        reservationId,
-        reservationKey,
-      );
-      setOverrideItems(data?.items ?? []);
-      setSubCategories(data?.subCategories ?? []);
-    } catch (error) {
-      console.error("Failed to load category items", error);
-    } finally {
-      setIsLoadingCategory(false);
+        name,
+        items: fetchedItems,
+        subCategories: fetchedSubCategories,
+      };
+      const nextSteps = [...categorySteps, newStep];
+      setCategorySteps(nextSteps);
+      setSelectedCategoryId(null);
+      setSelectedCategoryItems(null);
+      onPathChange(nextSteps.map((s) => ({ id: s.id, name: s.name })));
+    } else {
+      // Leaf category with NO subcategories -> stay on current row and mark active
+      setSelectedCategoryId(id);
+      setSelectedCategoryItems(fetchedItems);
+      onPathChange([
+        ...categorySteps.map((s) => ({ id: s.id, name: s.name })),
+        { id, name },
+      ]);
     }
   };
 
-  const handleSubCategorySelect = async (id: number, name: string) => {
-    if (!menuItemId) return;
-    setIsLoadingCategory(true);
-    setActiveSubCategoryId(id);
-    const parentName =
-      categories.find((cat) => cat.id === activeCategoryId)?.name ?? null;
-    onStateChange(parentName, name);
-
-    try {
-      const data = await getMenuItemsByCtgId(
-        menuItemId,
-        id,
-        reservationId,
-        reservationKey,
-      );
-      setOverrideItems(data?.items ?? []);
-    } catch (error) {
-      console.error("Failed to load sub category items", error);
-    } finally {
-      setIsLoadingCategory(false);
+  const currentItems = useMemo(() => {
+    if (selectedCategoryId !== null && selectedCategoryItems !== null) {
+      return selectedCategoryItems;
     }
-  };
+    if (categorySteps.length === 0) {
+      return initialItems;
+    }
+    return categorySteps[categorySteps.length - 1].items ?? [];
+  }, [selectedCategoryId, selectedCategoryItems, categorySteps, initialItems]);
+
+  const filteredItems = useMemo(() => {
+    if (!debouncedSearch.trim()) return currentItems;
+    const query = debouncedSearch.toLowerCase();
+    return currentItems.filter((item: any) => {
+      const name = item?.name?.toLowerCase() || "";
+      const description = item?.description?.toLowerCase() || "";
+      return name.includes(query) || description.includes(query);
+    });
+  }, [currentItems, debouncedSearch]);
+
+  const visibleTopCategories = useMemo(() => {
+    return initialCategories ?? [];
+  }, [initialCategories]);
+
+  // Categories to show in the current row
+  const visibleCategoriesInRow = useMemo(() => {
+    if (categorySteps.length === 0) {
+      return visibleTopCategories;
+    }
+    const currentStep = categorySteps[categorySteps.length - 1];
+    return currentStep?.subCategories ?? [];
+  }, [categorySteps, visibleTopCategories]);
+
+  // Direct items at this level: root "General Items" or parent "All [Category]"
+  const currentLevelDirectItems = useMemo(() => {
+    if (categorySteps.length === 0) {
+      return initialItems;
+    }
+    return categorySteps[categorySteps.length - 1].items ?? [];
+  }, [categorySteps, initialItems]);
+
+  const showGeneralOrParentItems = currentLevelDirectItems.length > 0;
+
+  const shouldAutoOpenFirstCategory =
+    Boolean(menuItemId) &&
+    !isLoadingCategory &&
+    selectedCategoryId === null &&
+    !showGeneralOrParentItems &&
+    visibleCategoriesInRow.length > 0;
+
+  const handleCategorySelectRef = useRef(handleCategorySelect);
+  handleCategorySelectRef.current = handleCategorySelect;
+
+  // If this level has no direct items, open the first category that has items
+  useEffect(() => {
+    if (!shouldAutoOpenFirstCategory) return;
+    const firstCategory = visibleCategoriesInRow[0];
+    if (!firstCategory?.id) return;
+    void handleCategorySelectRef.current(firstCategory.id, firstCategory.name);
+  }, [shouldAutoOpenFirstCategory, visibleCategoriesInRow]);
 
   return (
     <div className="space-y-6">
-      {categories?.length > 0 && (
-        <div className="w-full border-b border-border bg-background">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            <button
-              onClick={handleAllItems}
-              className={cn(
-                "relative px-4 py-3 text-sm font-medium transition-colors whitespace-nowrap",
-                !activeCategoryId
-                  ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              All Items
-              {!activeCategoryId && (
-                <span className="absolute cursor-pointer left-0 right-0 bottom-0 h-0.5 bg-cyellow rounded-full" />
-              )}
-            </button>
+      {/* Always a SINGLE Row of categories */}
+      {visibleCategoriesInRow.length > 0 && (
+        <div className="w-full pb-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1">
+            {/* First button: "General Items" at root, or "All [Category Name]" at sub-levels */}
+            {showGeneralOrParentItems && (
+              <button
+                onClick={handleGeneralOrParentClick}
+                className={cn(
+                  "px-3 py-1 sm:px-3.5 sm:py-1.5 text-xs sm:text-sm rounded-full border transition-all whitespace-nowrap cursor-pointer",
+                  selectedCategoryId === null
+                    ? "font-semibold border-cyellow bg-cyellow text-white shadow-2xs"
+                    : "font-medium border-border bg-background text-muted-foreground hover:text-foreground hover:border-cyellow/60 hover:bg-muted/40"
+                )}
+              >
+                {categorySteps.length === 0
+                  ? "General Items"
+                  : `All ${toTitleCase(categorySteps[categorySteps.length - 1].name)}`}
+              </button>
+            )}
 
-            {categories?.map((item: any) => {
-              const isActive = activeCategoryId === item?.id;
+            {/* Sibling Categories in the current row */}
+            {visibleCategoriesInRow.map((item: any) => {
+              const isActive = selectedCategoryId === item?.id;
               return (
                 <button
                   key={item?.id}
                   onClick={() => handleCategorySelect(item?.id, item?.name)}
                   className={cn(
-                    "relative px-4 py-3 cursor-pointer text-sm font-medium transition-colors whitespace-nowrap",
+                    "px-3 py-1 sm:px-3.5 sm:py-1.5 text-xs sm:text-sm rounded-full border transition-all whitespace-nowrap cursor-pointer",
                     isActive
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "font-semibold border-cyellow bg-cyellow text-white shadow-2xs"
+                      : "font-medium border-border bg-background text-muted-foreground hover:text-foreground hover:border-cyellow/60 hover:bg-muted/40"
                   )}
                 >
-                  {item?.name}
-                  {isActive && (
-                    <span className="absolute left-0 right-0 bottom-0 h-0.5 bg-cyellow rounded-full" />
-                  )}
+                  {toTitleCase(item?.name)}
                 </button>
               );
             })}
@@ -308,30 +422,7 @@ function FilteredMenuContent({
         </div>
       )}
 
-      {subCategories?.length > 0 && (
-        <div className="w-full border-b border-border bg-background">
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-            {subCategories.map((item: any) => (
-              <Button
-                key={item?.id}
-                variant={
-                  activeSubCategoryId === item?.id ? "default" : "outline"
-                }
-                size="sm"
-                className={cn(
-                  "rounded-full px-4 whitespace-nowrap transition-all",
-                  activeSubCategoryId === item?.id &&
-                    "bg-cyellow/90 text-white shadow-md scale-105",
-                )}
-                onClick={() => handleSubCategorySelect(item?.id, item?.name)}
-              >
-                {item?.name}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-
+      {/* Food Items Section */}
       <div>
         {searchQuery && (
           <div className="pb-2">
@@ -343,12 +434,12 @@ function FilteredMenuContent({
           </div>
         )}
 
-        {isLoadingCategory ? (
+        {isLoadingCategory || shouldAutoOpenFirstCategory ? (
           <MenuSkeleton />
         ) : (
           <AnimatePresence mode="wait">
             <MenuSection
-              key={`${category}-${activeCategoryId ?? "all"}-${activeSubCategoryId ?? "all"}`}
+              key={`${category}-${categorySteps.map((s) => s.id).join("-") || "general"}-${selectedCategoryId ?? "root"}`}
               foodItems={filteredItems}
             />
           </AnimatePresence>

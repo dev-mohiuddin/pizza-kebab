@@ -10,16 +10,25 @@ export interface ReservationDepositSetting {
   is_deposit_enabled: boolean;
 }
 
+export interface ReservationDefaultDuration {
+  total_minutes: number;
+  hours: number;
+  minutes: number;
+  label: string;
+}
+
 export interface ReservationDepositSettingsResponse {
   status: "success" | "failure";
   message?: string;
   data?: {
     reservation_deposit_setting?: ReservationDepositSetting;
     reservation_deposit_rules?: ReservationDepositRule[];
+    has_payment_provider?: boolean;
+    reservation_default_duration?: ReservationDefaultDuration;
   };
 }
 
-const RESTAURANT_ID = process.env.NEXT_PUBLIC_RESTAURANT_ID || process.env.RESTAURANT_ID || "1";
+const RESTAURANT_ID = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
 
 export async function getReservationDepositSettings(): Promise<ReservationDepositSettingsResponse> {
   try {

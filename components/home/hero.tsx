@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { heroBg } from "@/public";
 import { MotionDiv, MotionH1, MotionP } from "@/components/ui/motion";
 import { fadeInUp, staggerContainer } from "@/lib/animation-variants";
 import { useSelector } from "react-redux";
 import { useRouter } from "next/navigation";
+import { formatTimeToAMPM } from "@/lib/utils";
 import {
   UtensilsCrossed,
   CalendarDays,
@@ -14,13 +15,150 @@ import {
   ChevronRight,
   ChefHat,
   Award,
+  Phone,
 } from "lucide-react";
+
+const daysOfWeek = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 
 function Hero() {
   const router = useRouter();
   const settings = useSelector((state: any) => state.allSettings.config);
 
   const heroImageSrc = settings?.setting?.hero_section_banner || heroBg.src;
+  const hasReservation = settings?.has_reservation === true;
+  const isDeliveryEnabled =
+    settings?.setting?.delivery_enabled !== false &&
+    settings?.setting?.temporary_delivery_disable !== true;
+  const contactPhone =
+    settings?.setting?.contact_phone ||
+    settings?.setting?.restaurant?.phone ||
+    "";
+
+  const [todayStatus, setTodayStatus] = useState<{
+    dayName: string;
+    hoursText: string;
+    isOpen: boolean;
+    isDeliveryOpen: boolean;
+    isKitchenOpen: boolean;
+    deliveryCutoffText: string;
+    kitchenCutoffText: string;
+  }>({
+    dayName: "",
+    hoursText: "",
+    isOpen: false,
+    isDeliveryOpen: false,
+    isKitchenOpen: false,
+    deliveryCutoffText: "",
+    kitchenCutoffText: "",
+  });
+
+  useEffect(() => {
+    const formatMinutesTo12Hour = (totalMinutes: number) => {
+      let m = totalMinutes % 1440;
+      if (m < 0) m += 1440;
+      const hours = Math.floor(m / 60);
+      const mins = m % 60;
+      const ampm = hours >= 12 ? "PM" : "AM";
+      const displayHours = hours % 12 || 12;
+      const displayMins = mins < 10 ? `0${mins}` : mins;
+      return `${displayHours}:${displayMins} ${ampm}`;
+    };
+
+    const parseMinutes = (tStr?: string) => {
+      if (!tStr) return 0;
+      const [h, m] = tStr.split(":").map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+
+    const calculateStatus = () => {
+      const now = new Date();
+      const currentDay = daysOfWeek[now.getDay()];
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+      const availableTimes = Array.isArray(settings?.available_times)
+        ? settings.available_times
+        : [];
+
+      const todaySlots = availableTimes.filter((t: any) => {
+        const name = t.day?.name?.trim().toLowerCase();
+        return name === currentDay.toLowerCase();
+      });
+
+      if (todaySlots.length === 0) {
+        setTodayStatus({
+          dayName: currentDay,
+          hoursText: "Closed",
+          isOpen: false,
+          isDeliveryOpen: false,
+          isKitchenOpen: false,
+          deliveryCutoffText: "Delivery service is currently closed",
+          kitchenCutoffText: "Kitchen is currently closed",
+        });
+        return;
+      }
+
+      let isOpenNow = false;
+      let matchedEndMin = 0;
+
+      const formattedSlots = todaySlots.map((slot: any) => {
+        const startAMPM = formatTimeToAMPM(slot.start_time);
+        const endAMPM = formatTimeToAMPM(slot.end_time);
+        const startMin = parseMinutes(slot.start_time);
+        const endMin = parseMinutes(slot.end_time);
+
+        if (endMin > startMin) {
+          if (currentMinutes >= startMin && currentMinutes < endMin) {
+            isOpenNow = true;
+            matchedEndMin = endMin;
+          }
+        } else if (endMin < startMin) {
+          if (currentMinutes >= startMin || currentMinutes < endMin) {
+            isOpenNow = true;
+            matchedEndMin = endMin;
+          }
+        }
+        return `${startAMPM} - ${endAMPM}`;
+      });
+
+      const primarySlot = todaySlots[0];
+      const fallbackEndMin = parseMinutes(primarySlot?.end_time);
+      const effectiveEndMin = matchedEndMin || fallbackEndMin;
+      const deliveryCutoffMin = effectiveEndMin - 30;
+      const kitchenCutoffMin = effectiveEndMin - 15;
+      const isDeliveryOpen = isOpenNow && currentMinutes < deliveryCutoffMin;
+      const isKitchenOpen = isOpenNow && currentMinutes < kitchenCutoffMin;
+
+      setTodayStatus({
+        dayName: currentDay,
+        hoursText: isOpenNow ? formattedSlots.join(", ") : "Closed",
+        isOpen: isOpenNow,
+        isDeliveryOpen,
+        isKitchenOpen,
+        deliveryCutoffText: isOpenNow
+          ? isDeliveryOpen
+            ? `Delivery closes at ${formatMinutesTo12Hour(deliveryCutoffMin)}`
+            : "Delivery closed for today"
+          : "Delivery service is currently closed",
+        kitchenCutoffText: isOpenNow
+          ? isKitchenOpen
+            ? `Last order at ${formatMinutesTo12Hour(kitchenCutoffMin)}`
+            : "Kitchen is now closed"
+          : "Kitchen is currently closed",
+      });
+    };
+
+    calculateStatus();
+    const interval = setInterval(calculateStatus, 60000);
+    return () => clearInterval(interval);
+  }, [settings]);
 
   return (
     <section className="relative w-full min-h-[90vh] lg:min-h-[94vh] flex items-center justify-center overflow-hidden bg-background dark:bg-cblack food-pattern-bg transition-colors duration-300">
@@ -90,7 +228,8 @@ function Hero() {
               <UtensilsCrossed className="w-3.5 h-3.5 text-cyellow" /> Flame-Grilled Kebabs
             </span>
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 dark:bg-white/10 border border-white/20 dark:border-white/15 text-white backdrop-blur-md shadow-sm">
-              <Clock className="w-3.5 h-3.5 text-cyellow" /> Fast & Hot Delivery
+              <Clock className="w-3.5 h-3.5 text-cyellow" />{" "}
+              {isDeliveryEnabled ? "Fast & Hot Delivery" : "Fresh Hot Collection"}
             </span>
           </MotionDiv>
 
@@ -107,14 +246,46 @@ function Hero() {
               Order Now
               <ChevronRight className="w-4 h-4" />
             </button>
-            <button
-              onClick={() => router.push("#reservation")}
-              className="inline-flex items-center gap-2.5 px-8 py-4 rounded-full border border-white/30 hover:border-cyellow/60 hover:text-cyellow text-white text-sm font-bold uppercase tracking-widest transition-all duration-200 backdrop-blur-md bg-white/10 dark:bg-white/5 cursor-pointer"
-            >
-              <CalendarDays className="w-4 h-4 text-cyellow" />
-              Book a Table
-            </button>
+            {hasReservation && (
+              <button
+                onClick={() => router.push("#reservation")}
+                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-full border border-white/30 hover:border-cyellow/60 hover:text-cyellow text-white text-sm font-bold uppercase tracking-widest transition-all duration-200 backdrop-blur-md bg-white/10 dark:bg-white/5 cursor-pointer"
+              >
+                <CalendarDays className="w-4 h-4 text-cyellow" />
+                Book a Table
+              </button>
+            )}
+            {contactPhone && (
+              <a
+                href={`tel:${contactPhone}`}
+                className="inline-flex items-center gap-2.5 px-6 py-4 rounded-full border border-white/30 hover:border-cyellow/60 hover:text-cyellow text-white text-sm font-bold tracking-wide transition-all duration-200 backdrop-blur-md bg-white/10 dark:bg-white/5"
+              >
+                <Phone className="w-4 h-4 text-cyellow" />
+                {contactPhone}
+              </a>
+            )}
           </MotionDiv>
+
+          {/* Live Opening & Cutoff Status */}
+          {todayStatus.dayName && (
+            <MotionDiv variants={fadeInUp} className="mt-5">
+              <div className="inline-flex flex-wrap items-center gap-2.5 px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-xs text-white/90">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    todayStatus.isOpen ? "bg-emerald-400" : "bg-rose-500"
+                  }`}
+                />
+                <span className="font-bold">{todayStatus.dayName}:</span>
+                <span className={todayStatus.isOpen ? "text-cyellow font-semibold" : "text-rose-400 font-semibold"}>
+                  {todayStatus.hoursText}
+                </span>
+                <span className="text-white/40">|</span>
+                <span className="text-white/80">
+                  {isDeliveryEnabled ? todayStatus.deliveryCutoffText : todayStatus.kitchenCutoffText}
+                </span>
+              </div>
+            </MotionDiv>
+          )}
         </div>
 
         {/* RIGHT COLUMN: Stage Showcase (5 Cols) */}

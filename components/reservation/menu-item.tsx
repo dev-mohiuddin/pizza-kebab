@@ -1,9 +1,16 @@
-import { useMemo } from "react";
+"use client";
+
+import { useMemo, useState, useEffect, useRef } from "react";
 import ProductCard from "./product-card";
 import { MotionDiv } from "@/components/ui/motion";
 import { fadeIn } from "@/lib/animation-variants";
+import Pagination, { PageSizeSelector, PaginationRange } from "../common/pagination";
 
 export default function MenuItem({ foodItems }: { foodItems: any | null }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
+  const containerRef = useRef<HTMLDivElement>(null);
+
   const flattenedFoodItems = useMemo(() => {
     if (!foodItems) return [];
 
@@ -25,14 +32,60 @@ export default function MenuItem({ foodItems }: { foodItems: any | null }) {
     });
   }, [foodItems]);
 
+  // Reset page to 1 whenever foodItems changes (category switch or search input)
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [foodItems]);
+
+  const totalItems = flattenedFoodItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  const paginatedItems = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * pageSize;
+    return flattenedFoodItems.slice(startIndex, startIndex + pageSize);
+  }, [flattenedFoodItems, safeCurrentPage, pageSize]);
+
+  const scrollToTop = () => {
+    if (containerRef.current) {
+      const topOffset = containerRef.current.getBoundingClientRect().top + window.scrollY - 80;
+      window.scrollTo({ top: topOffset, behavior: "smooth" });
+    }
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    scrollToTop();
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+    scrollToTop();
+  };
+
   return (
-    <main className="w-full min-h-screen bg-background text-foreground pt-5 pb-10">
-      <div 
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-      >
-        {/* <AnimatePresence mode="popLayout"> */}
-        {flattenedFoodItems && flattenedFoodItems?.length > 0 ? (
-          flattenedFoodItems.map((flattenedItem: any) => (
+    <main ref={containerRef} className="w-full min-h-[60vh] bg-background text-foreground pt-2 pb-12">
+      {/* Top Toolbar: Range text and Items per page selector */}
+      {totalItems > 0 && (
+        <div className="flex items-center justify-between gap-4 pb-4 mb-2 border-b border-border/50">
+          <PaginationRange
+            currentPage={safeCurrentPage}
+            pageSize={pageSize}
+            totalItems={totalItems}
+          />
+          <PageSizeSelector
+            pageSize={pageSize}
+            onPageSizeChange={handlePageSizeChange}
+            pageSizeOptions={[8, 12, 16, 24]}
+          />
+        </div>
+      )}
+
+      {/* Food Items Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {paginatedItems && paginatedItems.length > 0 ? (
+          paginatedItems.map((flattenedItem: any) => (
             <ProductCard
               key={flattenedItem.uniqueKey}
               foodItem={flattenedItem}
@@ -45,13 +98,26 @@ export default function MenuItem({ foodItems }: { foodItems: any | null }) {
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="col-span-full text-center mt-20 text-muted-foreground"
+            className="col-span-full text-center py-20 text-muted-foreground"
           >
             No items available in this category.
           </MotionDiv>
         )}
-        {/* </AnimatePresence> */}
       </div>
+
+      {/* Bottom Pagination Controls */}
+      {totalItems > 0 && (
+        <Pagination
+          currentPage={safeCurrentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          pageSizeOptions={[8, 12, 16, 24]}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          className="mt-8"
+        />
+      )}
     </main>
   );
 }

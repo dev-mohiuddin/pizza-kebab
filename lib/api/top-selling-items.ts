@@ -1,7 +1,7 @@
 import { getErrorMessage } from "@/lib/api/get-error-message";
 import { baseUrl, getApiHeaders } from "@/lib/https";
 
-const RESTAURANT_ID = process.env.RESTAURANT_ID || "1";
+const RESTAURANT_ID = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
 
 export const getTopSellingItems = async () => {
   try {

@@ -25,7 +25,6 @@ import { useRouter, useParams, usePathname, useSearchParams } from "next/navigat
 import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import { foodPlaceholder } from "@/public";
 import {
   removeItem,
   updateQuantity,
@@ -37,7 +36,7 @@ import CartItemDetailsDialog from "./cart-item-details-dialog";
 import EditCartItemDialog from "./edit-cart-item-dialog";
 import { useCartAnimation } from "@/providers/cart-animation-provider";
 import { getOnlineDiscountQuote } from "@/lib/api/place-order";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 export function AddToCart({
   scrolled,
@@ -91,7 +90,7 @@ export function AddToCart({
 
   // Update reservation mode based on pathname
   useEffect(() => {
-    if (pathname === "/reservation/drink") {
+    if (pathname?.startsWith("/reservation")) {
       setIsResMode(true);
       sessionStorage.setItem("reservationMode", "true");
     }
@@ -208,20 +207,16 @@ export function AddToCart({
       <SheetTrigger asChild>
         <div
           ref={isTarget ? (cartIconRef as any) : null}
-          className={cn(
-            "p-1.5 md:p-2 relative rounded-full cursor-pointer transition-colors",
+          className={`p-1.5 md:p-2 relative rounded-full cursor-pointer transition-colors bg-white/20 dark:bg-slate-800/60 ring-1 ring-white/10 ${
             scrolled || alwaysSolid
-              ? "bg-secondary/80 dark:bg-white/10 ring-1 ring-border/50 dark:ring-white/10"
-              : "bg-white/10 ring-1 ring-white/20 hover:bg-white/20"
-          )}
+              ? "bg-gray-100! dark:bg-slate-800! ring-0"
+              : ""
+          }`}
         >
           <ShoppingBag
-            className={cn(
-              "w-4 h-4 md:w-5 md:h-5",
-              scrolled || alwaysSolid
-                ? "text-foreground dark:text-white"
-                : "text-white"
-            )}
+            className={`w-4 h-4 md:w-5 md:h-5 ${
+              scrolled || alwaysSolid ? "text-foreground" : "text-white"
+            }`}
           />
           <div>
             {filteredCartItems?.length > 0 && (
@@ -233,10 +228,10 @@ export function AddToCart({
         </div>
       </SheetTrigger>
 
-      <SheetContent className="w-[95vw] sm:w-full sm:max-w-lg p-0 flex flex-col gap-0 bg-card text-card-foreground border-l border-border/60 shadow-2xl overflow-hidden">
+      <SheetContent className="w-[95vw] sm:w-full sm:max-w-lg p-0 flex flex-col gap-0 bg-white dark:bg-slate-950 border-l border-border overflow-hidden">
         {/* Header - Fixed */}
-        <SheetHeader className="shrink-0 px-6 py-4 flex flex-row items-center justify-between border-b border-border/50 bg-card text-card-foreground">
-          <SheetTitle className="text-xl font-black uppercase tracking-tight text-foreground">
+        <SheetHeader className="shrink-0 px-6 py-4 flex flex-row items-center justify-between border-b border-border/50 bg-white dark:bg-slate-950">
+          <SheetTitle className="text-xl font-semibold text-foreground">
             Your Order
           </SheetTitle>
         </SheetHeader>
@@ -276,15 +271,23 @@ export function AddToCart({
                           )}
                         </div>
                         {/* Product Image */}
-                        <div className="h-20 w-20 shrink-0 rounded-md overflow-hidden bg-muted/20">
-                          <Image
-                            src={item?.main_item?.file_manager_url || foodPlaceholder.src}
-                            alt={item?.name || "Food Item"}
-                            height={80}
-                            width={80}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            priority={false}
-                          />
+                        <div className="h-20 w-20 shrink-0 rounded-md overflow-hidden bg-white">
+                          {item?.main_item?.file_manager_url ? (
+                            <Image
+                              src={item?.main_item?.file_manager_url}
+                              alt={item?.name}
+                              height={80}
+                              width={80}
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              priority={false}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-secondary">
+                              <span className="mt-2 text-sm text-center">
+                                Image not available
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Content */}
@@ -316,7 +319,7 @@ export function AddToCart({
                               {/* Top Right: Price & Delete */}
                               <div className="flex items-start gap-1">
                                 <span className="text-cyellow font-semibold text-sm">
-                                  £ {(item?.price * item?.quantity).toFixed(2)}
+                                  {formatCurrency(item?.price * item?.quantity)}
                                 </span>
                               </div>
                               {/* Bottom Right: Quantity Controls */}
@@ -373,7 +376,7 @@ export function AddToCart({
                   >
                     <div className="flex justify-center items-center flex-col">
                       <ShoppingBag className="w-12 h-12 text-muted-foreground mb-4" />
-                      <h4 className="text-lg text-center font-black uppercase tracking-wide text-foreground">
+                      <h4 className="text-lg text-center font-semibold text-foreground">
                         Your cart is empty
                       </h4>
                       <p className="text-sm text-center text-muted-foreground">
@@ -388,11 +391,11 @@ export function AddToCart({
         </div>
 
         {/* Footer - Fixed */}
-        <SheetFooter className="shrink-0 px-6 py-6 bg-card border-t border-border/50/50 border-t border-border sm:justify-center flex-col gap-4">
+        <SheetFooter className="shrink-0 px-6 py-6 bg-gray-50 dark:bg-slate-900/50 border-t border-border sm:justify-center flex-col gap-4">
           {discountOffer && !isResMode && filteredCartItems.length > 0 && (
-            <div className="w-full bg-card text-card-foreground rounded-xl p-4 border border-border/60 shadow-sm space-y-2.5 mb-2">
+            <div className="w-full bg-white dark:bg-slate-950 rounded-xl p-4 border border-border/60 shadow-sm space-y-2.5 mb-2">
               <div className="flex justify-between text-xs items-center">
-                <span className="font-black uppercase tracking-wide text-foreground">
+                <span className="font-semibold text-foreground">
                   {totalPrice >= Number(discountOffer.spend_threshold) ? (
                     <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 animate-pulse">
                       <span className="w-2 h-2 bg-emerald-500 rounded-full" />
@@ -400,7 +403,7 @@ export function AddToCart({
                     </span>
                   ) : (
                     <span className="text-muted-foreground">
-                      Add <span className="font-bold text-cyellow">£{(Number(discountOffer.spend_threshold) - totalPrice).toFixed(2)}</span> more to get <span className="font-bold text-foreground">{discountOffer.name}</span>
+                      Add <span className="font-bold text-cyellow">{formatCurrency(Number(discountOffer.spend_threshold) - totalPrice)}</span> more to get <span className="font-bold text-foreground">{discountOffer.name}</span>
                     </span>
                   )}
                 </span>
@@ -409,7 +412,7 @@ export function AddToCart({
                 </span>
               </div>
               
-              <div className="w-full h-2 bg-secondary rounded-full overflow-hidden relative">
+              <div className="w-full h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden relative">
                 <div 
                   className={cn(
                     "h-full transition-all duration-700 ease-out rounded-full",
@@ -427,28 +430,31 @@ export function AddToCart({
             <div className="w-full space-y-1.5 mb-1.5">
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Subtotal</span>
-                <span className="font-medium">£ {totalPrice.toFixed(2)}</span>
+                <span className="font-medium">{formatCurrency(totalPrice)}</span>
               </div>
               <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400 font-medium">
                 <span>Auto Discount ({discountOffer?.name})</span>
-                <span>- £ {activeDiscount.toFixed(2)}</span>
+                <span>- {formatCurrency(activeDiscount)}</span>
               </div>
             </div>
           )}
 
-          <div className="w-full flex justify-between items-center mb-2">
-            <span className="text-base font-black uppercase tracking-wide text-foreground">
+          <div className="w-full flex justify-between items-center mb-1">
+            <span className="text-base font-semibold text-foreground">
               Total
             </span>
             <span className="text-lg font-bold text-foreground">
-              £ {(totalPrice - activeDiscount).toFixed(2)}
+              {formatCurrency(totalPrice - activeDiscount)}
             </span>
           </div>
+          <p className="w-full text-center text-xs text-muted-foreground pb-1">
+            Pickup / Delivery options & service charges applied at checkout
+          </p>
           {/* <Link href="/checkout" className="w-full cursor-pointer"> */}
           <Button
             disabled={filteredCartItems.length === 0}
             onClick={handleCheckout}
-            className="w-full h-12 bg-cyellow hover:bg-cyellow/90 text-cblack font-bold font-medium text-base rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full h-12 bg-cyellow hover:bg-[#a6764b] text-white font-medium text-base rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Proceed to Checkout
           </Button>

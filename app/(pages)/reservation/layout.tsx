@@ -38,6 +38,8 @@ export default async function MenuLayout({
   const reservationKey = undefined;
   
   const foodMenu = await getMenuCategories(reservationId, reservationKey);
+  const visibleCategories =
+    foodMenu?.filter((foodItem: any) => Number(foodItem?.items_count || 0) > 0) ?? [];
 
   return (
     <div className="w-full min-h-screen bg-background text-foreground">
@@ -61,14 +63,20 @@ export default async function MenuLayout({
               </div>
             }
           >
-            <div className="flex flex-wrap justify-center gap-3 md:gap-4">
-              {foodMenu?.map((foodItem: any) => (
-                <FoodItemButton
-                  key={foodItem?.id}
-                  foodItem={foodItem}
-                />
-              ))}
-            </div>
+            {visibleCategories.length > 0 ? (
+              <div className="flex flex-wrap justify-center gap-3 md:gap-4">
+                {visibleCategories.map((foodItem: any) => (
+                  <FoodItemButton
+                    key={foodItem?.id}
+                    foodItem={foodItem}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-4 text-muted-foreground text-sm">
+                No menu categories available at the moment.
+              </div>
+            )}
           </Suspense>
 
           {/* Child Route Content */}
