@@ -1,9 +1,24 @@
 
 import { redirect } from "next/navigation";
 import { getMenuCategories } from "@/lib/api/server-api";
+import { appendSearchParams } from "@/lib/reservation-query";
 
-export default async function Menu() {
-  const foodMenu = await getMenuCategories();
+interface MenuPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function Menu({ searchParams }: MenuPageProps) {
+  const resolvedSearchParams = await searchParams;
+  const reservationId =
+    typeof resolvedSearchParams?.reservation_id === "string"
+      ? resolvedSearchParams.reservation_id
+      : undefined;
+  const reservationKey =
+    typeof resolvedSearchParams?.key === "string"
+      ? resolvedSearchParams.key
+      : undefined;
+
+  const foodMenu = await getMenuCategories(reservationId, reservationKey);
 
   // Prioritize drinks category
   const drinksCategory = foodMenu?.find(
@@ -15,11 +30,11 @@ export default async function Menu() {
   );
 
   if (drinksCategory?.slug && Number(drinksCategory?.items_count || 0) > 0) {
-    redirect(`/menu/${drinksCategory.slug}`);
+    redirect(appendSearchParams(`/menu/${drinksCategory.slug}`, resolvedSearchParams));
   }
 
   if (drinksCategory?.slug) {
-    redirect(`/menu/${drinksCategory.slug}`);
+    redirect(appendSearchParams(`/menu/${drinksCategory.slug}`, resolvedSearchParams));
   }
 
   const firstAvailable = foodMenu?.find(
@@ -27,13 +42,13 @@ export default async function Menu() {
   );
 
   if (firstAvailable?.slug) {
-    redirect(`/menu/${firstAvailable.slug}`);
+    redirect(appendSearchParams(`/menu/${firstAvailable.slug}`, resolvedSearchParams));
   }
 
   if (foodMenu?.[0]?.slug) {
-    redirect(`/menu/${foodMenu[0].slug}`);
+    redirect(appendSearchParams(`/menu/${foodMenu[0].slug}`, resolvedSearchParams));
   }
 
-  redirect("/");
+  redirect(appendSearchParams("/", resolvedSearchParams));
 }
 

@@ -128,8 +128,14 @@ function Navbar() {
   }, [pathname]);
 
   const logoHref = useMemo(() => {
-    return "/";
-  }, []);
+    const reservationId = searchParams.get("reservation_id");
+    const key = searchParams.get("key");
+    if (!reservationId) return "/";
+    const params = new URLSearchParams();
+    params.set("reservation_id", reservationId);
+    if (key) params.set("key", key);
+    return `/?${params.toString()}`;
+  }, [searchParams]);
 
   const queryString = useMemo(() => {
     return searchParams.toString();

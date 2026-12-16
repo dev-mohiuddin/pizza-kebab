@@ -5,7 +5,8 @@ import { heroBg } from "@/public";
 import { MotionDiv, MotionH1, MotionP } from "@/components/ui/motion";
 import { fadeInUp, staggerContainer } from "@/lib/animation-variants";
 import { useSelector } from "react-redux";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { withReservationQuery } from "@/lib/reservation-query";
 import { formatTimeToAMPM } from "@/lib/utils";
 import {
   UtensilsCrossed,
@@ -30,6 +31,12 @@ const daysOfWeek = [
 
 function Hero() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const menuHref = withReservationQuery(
+    "/menu",
+    searchParams.get("reservation_id"),
+    searchParams.get("key"),
+  );
   const settings = useSelector((state: any) => state.allSettings.config);
 
   const heroImageSrc = settings?.setting?.hero_section_banner || heroBg.src;
@@ -239,7 +246,7 @@ function Hero() {
             className="flex flex-wrap items-center gap-4 sm:gap-5"
           >
             <button
-              onClick={() => router.push("/menu")}
+              onClick={() => router.push(menuHref)}
               className="inline-flex items-center gap-3 px-8 py-4 rounded-full bg-cyellow hover:bg-cyellow/90 text-cblack text-sm font-black uppercase tracking-widest transition-all duration-200 shadow-pizza hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <UtensilsCrossed className="w-4 h-4" />

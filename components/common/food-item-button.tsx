@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Utensils } from "lucide-react";
 import { categoryIconMap } from "@/public/constants";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +22,7 @@ export const FoodItemButtonSkeleton = () => (
 
 const FoodItemButton = ({ foodItem }: { foodItem: any }) => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   if (Number(foodItem?.items_count || 0) <= 0) {
     return null;
@@ -32,8 +33,13 @@ const FoodItemButton = ({ foodItem }: { foodItem: any }) => {
     <Utensils className="w-4 h-4" />
   );
 
+  const queryString = searchParams.toString();
+  const href = queryString
+    ? `/menu/${foodItem?.slug}?${queryString}`
+    : `/menu/${foodItem?.slug}`;
+
   return (
-    <Link href={`/menu/${foodItem?.slug}`}>
+    <Link href={href}>
       <div
         className={`
           flex items-center gap-3 px-6 py-2 rounded-full border cursor-pointer transition-all

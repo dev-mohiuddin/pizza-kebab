@@ -21,9 +21,13 @@ export async function GET(req: NextRequest) {
     ? `${baseUrl}/api/online-order/restaurant/${restaurantId}/menu_item/${menuId}/category/${categoryId}`
     : `${baseUrl}/api/online-order/restaurant/${restaurantId}/menu_item/${menuId}`;
 
+  const query = new URLSearchParams();
+  query.set("type", reservationId ? "reservation" : "online");
   if (reservationId && reservationKey) {
-    endpoint += `${endpoint.includes("?") ? "&" : "?"}reservation_id=${reservationId}&key=${reservationKey}`;
+    query.set("reservation_id", reservationId);
+    query.set("key", reservationKey);
   }
+  endpoint += `?${query.toString()}`;
 
   console.log("[menu-items API] Endpoint:", endpoint);
 

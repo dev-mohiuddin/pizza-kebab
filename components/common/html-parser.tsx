@@ -5,14 +5,21 @@ import parse, {
   HTMLReactParserOptions,
   DOMNode,
 } from "html-react-parser";
-import DOMPurify from "dompurify";
+
+// Keep server and client output identical so rich text does not trigger hydration mismatches.
+const sanitizeHtml = (html: string) =>
+  html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(href|src)\s*=\s*(['"])\s*javascript:[\s\S]*?\2/gi, "$1=$2$2");
 
 // Universal HTML parser for backend rich text.
 // Plain elements (no opacity-0 motion) so text shows on client navigation,
 // not only after hard reload.
 export const parseHtml = (html: string): React.ReactNode => {
-  if (typeof window === "undefined") return null;
-  const clean = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  if (!html) return null;
+  const clean = sanitizeHtml(html);
 
   const options: HTMLReactParserOptions = {
     replace: (node: DOMNode) => {

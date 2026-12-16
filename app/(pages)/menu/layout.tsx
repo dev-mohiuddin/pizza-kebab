@@ -1,8 +1,6 @@
 import React, { ReactNode, Suspense } from "react";
-import FoodItemButton, {
-  FoodItemButtonSkeleton,
-} from "@/components/common/food-item-button";
-import { getMenuCategories } from "@/lib/api/server-api";
+import { FoodItemButtonSkeleton } from "@/components/common/food-item-button";
+import MenuCategoryNav from "@/components/menu/menu-category-nav";
 import StoreSource from "./store-source";
 
 export const metadata = {
@@ -35,10 +33,6 @@ interface MenuLayoutProps {
 export default async function MenuLayout({
   children,
 }: MenuLayoutProps) {
-  const foodMenu = await getMenuCategories();
-  const visibleCategories =
-    foodMenu?.filter((foodItem: any) => Number(foodItem?.items_count || 0) > 0) ?? [];
-
   return (
     <div className="w-full min-h-screen bg-background text-foreground">
       <StoreSource />
@@ -62,20 +56,7 @@ export default async function MenuLayout({
               </div>
             }
           >
-            {visibleCategories.length > 0 ? (
-              <div className="flex flex-wrap justify-center gap-3 md:gap-4">
-                {visibleCategories.map((foodItem: any) => (
-                  <FoodItemButton
-                    key={foodItem?.id}
-                    foodItem={foodItem}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-4 text-muted-foreground text-sm">
-                No menu categories available at the moment.
-              </div>
-            )}
+            <MenuCategoryNav variant="menu" />
           </Suspense>
 
           {/* Child Route Content */}

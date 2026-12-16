@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { GlobalPopups } from "@/components/utility/global-popups";
 import { SettingsInitializer } from "@/components/utility/settings-initializer";
 import { SettingsHydrator } from "@/components/utility/settings-hydrator";
+import { StripExtensionAttrs } from "@/components/utility/strip-extension-attrs";
 import { CartAnimationProvider } from "@/providers/cart-animation-provider";
 import { fetchAllSettings } from "@/lib/api/server-settings";
 
@@ -50,6 +51,7 @@ export default function RootLayout({
         suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <StripExtensionAttrs />
         <Toaster position="top-right" />
         <ThemeProvider
           attribute="class"

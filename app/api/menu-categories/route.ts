@@ -8,10 +8,13 @@ export async function GET(request: NextRequest) {
   const reservationId = searchParams.get("reservation_id");
   const reservationKey = searchParams.get("key");
 
-  let apiUrl = `${baseUrl}/api/online-order/menu-items`;
+  const query = new URLSearchParams();
+  query.set("type", reservationId ? "reservation" : "online");
   if (reservationId && reservationKey) {
-    apiUrl += `?reservation_id=${reservationId}&key=${reservationKey}`;
+    query.set("reservation_id", reservationId);
+    query.set("key", reservationKey);
   }
+  const apiUrl = `${baseUrl}/api/online-order/menu-items?${query.toString()}`;
 
   try {
     const controller = new AbortController();
