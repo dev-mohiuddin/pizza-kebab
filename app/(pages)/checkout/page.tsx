@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -936,7 +937,7 @@ export default function Checkout() {
       return cartItems.filter((item: any) => item?.type === "reservation");
     }
 
-    return cartItems.filter((item: any) => item?.type === "online-order");
+    return cartItems.filter((item: any) => item?.type !== "reservation");
   }, [cartItems, type]);
   const { loading } = useSelector((state: any) => state.placeOrder);
 
@@ -1351,7 +1352,8 @@ export default function Checkout() {
   const itemsPayload = useMemo(() => {
     return filteredCartItems?.map((item: any) => ({
       id: item?.id,
-      menu_item_id: item?.menu_item_id,
+      menu_item_id:
+        item?.main_item?.menu_item_id || item?.menu_item_id || item?.id,
       quantity: item?.quantity,
       price: item?.price,
       selectedVariant:
@@ -2125,6 +2127,27 @@ export default function Checkout() {
                                     <Input
                                       placeholder="Enter address"
                                       className="h-11"
+                                      {...field}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+                          <div className="space-y-2 md:col-span-2">
+                            <FormField
+                              control={form.control}
+                              name="deliveryNote"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-muted-foreground font-normal">
+                                    Note
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Textarea
+                                      placeholder="Add a note for your order (optional)"
+                                      className="min-h-24 resize-none"
                                       {...field}
                                     />
                                   </FormControl>

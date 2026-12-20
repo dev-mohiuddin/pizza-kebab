@@ -847,11 +847,13 @@ export default function CustomizeButton({
                     </div>
                   )}
 
-                  <div className="absolute bottom-3 right-3 bg-black/70 px-3 py-1 rounded-md backdrop-blur-sm">
-                    <span className="text-[#FBBF24] font-medium text-xs">
-                      {calorie} Kcal
-                    </span>
-                  </div>
+                  {Number(calorie) > 0 && (
+                    <div className="absolute bottom-3 right-3 bg-black/70 px-3 py-1 rounded-md backdrop-blur-sm">
+                      <span className="text-[#FBBF24] font-medium text-xs">
+                        {calorie} Kcal
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -892,7 +894,11 @@ export default function CustomizeButton({
                     <OptionCard
                       key={variant?.id}
                       label={variant?.name}
-                      detail={`${variant?.calorie_amount} kcal`}
+                      detail={
+                        Number(variant?.calorie_amount) > 0
+                          ? `${variant?.calorie_amount} kcal`
+                          : undefined
+                      }
                       subLabel={
                         variant?.in_price > 0
                           ? formatCurrency(variant?.in_price)

@@ -35,7 +35,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="text-white/80 hover:text-white cursor-pointer"
+        className="text-[#8B5A32] hover:text-[#6F4524] dark:text-white/85 dark:hover:text-white cursor-pointer"
       >
         <Info className="w-5 h-5" />
       </button>

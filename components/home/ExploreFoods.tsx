@@ -88,9 +88,11 @@ const TopSellingCard = ({ foodItem }: { foodItem: any }) => {
 
         {/* Calorie & Spice Badges (Bottom Left) */}
         <div className="absolute bottom-4 left-4 flex items-center gap-1.5 z-10">
-          <span className="bg-cblack/85 backdrop-blur-md text-white/90 px-2.5 py-1 text-[11px] rounded-lg font-bold border border-white/10">
-            {calorie} Kcal
-          </span>
+          {Number(calorie) > 0 && (
+            <span className="bg-cblack/85 backdrop-blur-md text-white/90 px-2.5 py-1 text-[11px] rounded-lg font-bold border border-white/10">
+              {calorie} Kcal
+            </span>
+          )}
           {foodItem?.alcohol_percentage ? (
             <span className="bg-cblack/85 backdrop-blur-md text-cyellow px-2.5 py-1 text-[11px] rounded-lg font-bold border border-cyellow/30">
               {foodItem.alcohol_percentage}% Alc

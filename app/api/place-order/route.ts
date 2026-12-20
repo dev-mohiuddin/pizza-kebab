@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { getErrorMessage } from "@/lib/api/get-error-message";
 import { baseUrl, getApiHeaders } from "@/lib/https";
 
 export async function POST(req: NextRequest) {
@@ -23,6 +22,7 @@ export async function POST(req: NextRequest) {
   const response = await fetch(apiUrl, {
     method: "POST",
     headers: {
+      Accept: "application/json",
       "Content-Type": "application/json",
       ...getApiHeaders(),
     },
@@ -30,17 +30,33 @@ export async function POST(req: NextRequest) {
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    const message = await getErrorMessage(response);
+  const text = await response.text();
+  let data: any = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok || !data) {
+    const firstError = data?.errors
+      ? Object.values(data.errors).flat()?.[0]
+      : null;
     return NextResponse.json(
       {
         status: "failure",
-        message,
+        message:
+          data?.message ||
+          data?.error ||
+          firstError ||
+          `API Error: ${response.status} ${response.statusText}`,
+        ...(data?.errors ? { errors: data.errors } : {}),
       },
-      { status: response.status }
+      { status: response.ok ? 502 : response.status },
     );
   }
 
-  const data = await response.json();
   return NextResponse.json(data, { status: response.status });
 }

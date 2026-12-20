@@ -680,13 +680,15 @@ export default function EditCartItemDialog({
     const updatedCartData: any = {
       id: cartItem.id,
       uuid: cartItem.uuid || uuidv4(),
-      menu_item_id: foodItem.id,
+      menu_item_id:
+        foodItem?.menu_item_id || cartItem?.menu_item_id || foodItem?.id,
       main_item: {
         ...foodItem,
         selectedVariant: selectedVariantData,
       },
       name: foodItem.name,
       quantity,
+      type: cartItem?.type || "online-order",
       selectedVariant: selectedVariant,
       price: parseFloat(perItemPrice.toFixed(2)),
     };

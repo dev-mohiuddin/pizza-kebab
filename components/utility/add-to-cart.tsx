@@ -111,7 +111,7 @@ export function AddToCart({
       return cartItems.filter((item: any) => item?.type === "reservation");
     }
 
-    return cartItems.filter((item: any) => item?.type === "online-order");
+    return cartItems.filter((item: any) => item?.type !== "reservation");
   }, [cartItems, isResMode]);
 
   const totalPrice = useMemo(() => {

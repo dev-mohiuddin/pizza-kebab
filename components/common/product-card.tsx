@@ -183,7 +183,7 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
               <h3 className="font-semibold text-base leading-snug line-clamp-2 text-foreground">
                 {displayName}
               </h3>
-              <div className="shrink-0 h-6 w-6 rounded-full bg-cyellow/20 hover:bg-cyellow/40 flex items-center justify-center transition-colors">
+              <div className="shrink-0 h-6 w-6 rounded-full bg-cyellow/40 hover:bg-cyellow/55 dark:bg-cyellow/20 dark:hover:bg-cyellow/40 flex items-center justify-center transition-colors">
                 <InfoButton foodItem={foodItem} />
               </div>
             </div>
@@ -195,9 +195,11 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
                   Halal
                 </span>
               )} */}
-              <span className="bg-muted text-foreground/80 px-2 py-0.5 rounded font-medium text-[11px] leading-tight">
-                {calorie} Kcal
-              </span>
+              {Number(calorie) > 0 && (
+                <span className="bg-muted text-foreground/80 px-2 py-0.5 rounded font-medium text-[11px] leading-tight">
+                  {calorie} Kcal
+                </span>
+              )}
               {foodItem?.alcohol_percentage ? (
                 <span className="bg-muted text-foreground/80 px-2 py-0.5 rounded font-medium text-[11px] leading-tight">
                   {foodItem?.alcohol_percentage || "0"} % Alc
@@ -302,9 +304,11 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
               <InfoButton foodItem={foodItem} />
             </div>
 
-            <div className="absolute bottom-2 left-2 bg-black/70 text-cyellow px-2 py-0.5 text-[12px] rounded-sm font-medium">
-              {calorie} Kcal
-            </div>
+            {Number(calorie) > 0 && (
+              <div className="absolute bottom-2 left-2 bg-black/70 text-cyellow px-2 py-0.5 text-[12px] rounded-sm font-medium">
+                {calorie} Kcal
+              </div>
+            )}
             {foodItem?.alcohol_percentage ? (
               <div className="absolute bg-black/70 bottom-2 right-2 px-2 py-0.5 text-cyellow text-[12px] rounded-sm font-medium">
                 {foodItem?.alcohol_percentage || "0"} % Alc

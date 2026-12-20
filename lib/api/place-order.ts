@@ -6,7 +6,22 @@ const postJson = async (url: string, data: any) => {
     cache: "no-store",
   });
 
-  return response.json();
+  const text = await response.text();
+  if (!text) {
+    return {
+      status: "failure",
+      message: `Empty response (${response.status})`,
+    };
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      status: "failure",
+      message: `Invalid JSON response (${response.status})`,
+    };
+  }
 };
 
 export const createOrder = async (data: any, reservationId?: string | null, key?: string | null) => {
