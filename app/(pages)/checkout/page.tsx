@@ -11,6 +11,7 @@ import {
   Store,
   Bike,
   AlertCircle,
+  AlertTriangle,
   Info,
   ShoppingBag,
   Loader2,
@@ -643,6 +644,7 @@ const PaymentDetails = memo(
     hasPaymentProvider,
     showCardPayment = true,
     showCashPayment = true,
+    showCashCardNote = false,
   }: {
     form: any;
     paymentMethod: string;
@@ -651,6 +653,7 @@ const PaymentDetails = memo(
     hasPaymentProvider?: boolean;
     showCardPayment?: boolean;
     showCashPayment?: boolean;
+    showCashCardNote?: boolean;
   }) => {
     const handleCardPayment = useCallback(
       () => setValue("paymentMethod", "card"),
@@ -751,6 +754,12 @@ const PaymentDetails = memo(
                     </span>
                   )}
                 </span>
+                {paymentMethod === "cash" && showCashCardNote && (
+                  <span className="mt-2 inline-flex items-center justify-center gap-1 px-1 text-center text-[11px] leading-tight text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    Over the phone / in-store card payment available.
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -1004,6 +1013,12 @@ export default function Checkout() {
 
   const canShowCard = isCardAllowedBySetting;
   const canShowCash = isCashAllowedBySetting;
+  const showCashCardNote =
+    deliveryType === "pickup"
+      ? isTruthy(setting?.pickup_allow_note)
+      : deliveryType === "delivery"
+        ? isTruthy(setting?.delivery_allow_note)
+        : false;
 
   useEffect(() => {
     if (!canShowCard && paymentMethod === "card" && canShowCash) {
@@ -2142,11 +2157,11 @@ export default function Checkout() {
                               render={({ field }) => (
                                 <FormItem>
                                   <FormLabel className="text-muted-foreground font-normal">
-                                    Note
+                                    Notes/Comments /Special Instruction
                                   </FormLabel>
                                   <FormControl>
                                     <Textarea
-                                      placeholder="Add a note for your order (optional)"
+                                      placeholder="Enter notes, comments, or special instructions (optional)"
                                       className="min-h-24 resize-none"
                                       {...field}
                                     />
@@ -2223,6 +2238,7 @@ export default function Checkout() {
                       hasPaymentProvider={hasPaymentProvider}
                       showCardPayment={canShowCard}
                       showCashPayment={canShowCash}
+                      showCashCardNote={showCashCardNote}
                     />
 
                     <Button

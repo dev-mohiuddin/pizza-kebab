@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Bike,
   AlertCircle,
+  AlertTriangle,
   Info,
   Loader2,
   Package,
@@ -242,6 +243,12 @@ export default function QrCheckoutPage({
 
   const canShowCard = isCardAllowedBySetting;
   const canShowCash = isCashAllowedBySetting;
+  const showCashCardNote =
+    deliveryType === "pickup"
+      ? isTruthy(setting?.pickup_allow_note)
+      : deliveryType === "delivery"
+        ? isTruthy(setting?.delivery_allow_note)
+        : false;
 
   useEffect(() => {
     if (!canShowCard && paymentMethod === "card" && canShowCash) {
@@ -856,6 +863,12 @@ export default function QrCheckoutPage({
                               ? "Cash"
                               : "Cash on Delivery"}
                           </span>
+                          {paymentMethod === "cash" && showCashCardNote && (
+                            <span className="mt-2 inline-flex items-center justify-center gap-1 px-1 text-center text-[11px] leading-tight text-amber-600 dark:text-amber-400">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              Over the phone / in-store card payment available.
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
