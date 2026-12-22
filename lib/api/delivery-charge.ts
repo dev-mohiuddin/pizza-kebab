@@ -15,6 +15,8 @@ export interface DeliveryChargeQuote {
   minimum_order: number;
   maximum_order: number;
   payment_methods: string[];
+  delivery_time?: number | null;
+  cooking_time?: number | null;
 }
 
 export interface DeliveryChargeResponse {

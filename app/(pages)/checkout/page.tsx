@@ -64,6 +64,16 @@ import {
 import { fetchWebsiteConfig } from "@/redux/slices/all-settings-slice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OrderSuccessModal } from "@/components/checkout/order-success-modal";
+import PreorderDateTimePicker from "@/components/checkout/preorder-datetime-picker";
+import FulfillmentTimeCard from "@/components/checkout/fulfillment-time-card";
+import {
+  isFutureCalendarDay,
+  isValidSameDayFutureTime,
+  readPositiveMinutes,
+  resolveFulfillmentDateTime,
+  toLocalDateTimeValue,
+  type FulfillmentTimeOption,
+} from "@/lib/checkout-fulfillment-time";
 
 const formSchema = z
   .object({
@@ -92,6 +102,8 @@ const formSchema = z
     deliveryNote: z.string().optional(),
     deliveryType: z.enum(["delivery", "pickup"]),
     paymentMethod: z.enum(["card", "cash"]),
+    fulfillmentOption: z.enum(["asap", "custom"]).optional(),
+    fulfillmentTime: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.deliveryType === "delivery") {
@@ -143,6 +155,12 @@ const formSchema = z
             code: z.ZodIssueCode.custom,
             path: ["pre_order_date_and_time"],
             message: "Invalid date/time format.",
+          });
+        } else if (!isFutureCalendarDay(selected, now)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["pre_order_date_and_time"],
+            message: "Pre-order is available from tomorrow onwards.",
           });
         } else if (selected.getTime() <= now.getTime()) {
           ctx.addIssue({
@@ -594,8 +612,8 @@ const DeliveryTypeTabs = memo(
             )}
           >
             {pickupServiceChargeEnabled && pickupServiceCharge > 0
-              ? `+${formatCurrency(pickupServiceCharge)} service fee`
-              : "No service fee"}
+              ? `+${formatCurrency(pickupServiceCharge)} online ordering fee`
+              : "No online ordering fee"}
           </span>
         </Button>
 
@@ -623,7 +641,7 @@ const DeliveryTypeTabs = memo(
             )}
           >
             {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
-              ? `+${formatCurrency(deliveryServiceCharge)} service fee`
+              ? `+${formatCurrency(deliveryServiceCharge)} online ordering fee`
               : "Direct delivery"}
           </span>
         </Button>
@@ -991,12 +1009,17 @@ export default function Checkout() {
       deliveryNote: "",
       deliveryType: "delivery",
       paymentMethod: "card",
+      fulfillmentOption: "asap",
+      fulfillmentTime: "",
     },
   });
 
   const { watch, setValue } = form;
   const deliveryType = watch("deliveryType");
   const paymentMethod = watch("paymentMethod");
+  const fulfillmentOption = (watch("fulfillmentOption") ||
+    "asap") as FulfillmentTimeOption;
+  const fulfillmentTime = watch("fulfillmentTime") || "";
 
   const paymentOption = (
     deliveryType === "delivery"
@@ -1099,6 +1122,28 @@ export default function Checkout() {
     deliveryServiceChargeEnabled,
     deliveryServiceCharge,
   ]);
+
+  const fulfillmentLeadMinutes = useMemo(() => {
+    if (deliveryType === "pickup") {
+      return readPositiveMinutes(
+        [
+          setting?.pickup_cooking_time,
+          setting?.cooking_time,
+          setting?.pickup_time,
+        ],
+        30,
+      );
+    }
+
+    return readPositiveMinutes(
+      [
+        setting?.delivery_time,
+        setting?.delivery_cooking_time,
+        setting?.cooking_time,
+      ],
+      45,
+    );
+  }, [deliveryType, setting]);
 
   const [vatData, setVatData] = useState<{
     is_vat_enabled: boolean;
@@ -1431,6 +1476,18 @@ export default function Checkout() {
 
   const onSubmit = useCallback(
     async (values: z.infer<typeof formSchema>) => {
+      if (!values.preOrder) {
+        const selectedTime = resolveFulfillmentDateTime(
+          (values.fulfillmentOption || "asap") as FulfillmentTimeOption,
+          values.fulfillmentTime,
+          fulfillmentLeadMinutes,
+        );
+        if (!isValidSameDayFutureTime(selectedTime, fulfillmentLeadMinutes)) {
+          toast.error("Please choose an available pickup or delivery time.");
+          return;
+        }
+      }
+
       const customer: Record<string, any> = {
         full_name: values.fullName,
         number: values.phone,
@@ -1507,6 +1564,17 @@ export default function Checkout() {
       if (values.preOrder) {
         payload.pre_order_date_and_time =
           values.pre_order_date_and_time || undefined;
+      } else {
+        const selectedTime = resolveFulfillmentDateTime(
+          (values.fulfillmentOption || "asap") as FulfillmentTimeOption,
+          values.fulfillmentTime,
+          fulfillmentLeadMinutes,
+        );
+        payload.delivery.time_option =
+          (values.fulfillmentOption || "asap") === "asap" ? "asap" : "custom";
+        payload.delivery.requested_time = selectedTime
+          ? toLocalDateTimeValue(selectedTime)
+          : "";
       }
       console.log("Submitting Order:", payload);
       const res = await dispatch(
@@ -1567,6 +1635,7 @@ export default function Checkout() {
       removeFilteredItemsFromCart,
       reservationId,
       reservationKey,
+      fulfillmentLeadMinutes,
     ],
   );
 
@@ -1822,6 +1891,22 @@ export default function Checkout() {
 
     if (form.getValues("preOrder")) {
       fieldsToValidate.push("pre_order_date_and_time");
+    } else {
+      const option = (form.getValues("fulfillmentOption") ||
+        "asap") as FulfillmentTimeOption;
+      const selectedTime = resolveFulfillmentDateTime(
+        option,
+        form.getValues("fulfillmentTime"),
+        fulfillmentLeadMinutes,
+      );
+      if (!isValidSameDayFutureTime(selectedTime, fulfillmentLeadMinutes)) {
+        toast.error(
+          option === "custom"
+            ? "Please choose a later time today."
+            : "Please choose an available pickup or delivery time.",
+        );
+        return;
+      }
     }
 
     const isValid = await form.trigger(fieldsToValidate as any);
@@ -1840,6 +1925,7 @@ export default function Checkout() {
     deliveryType,
     fetchDeliveryCharge,
     form,
+    fulfillmentLeadMinutes,
     isAnyOrderingAvailable,
     isDeliveryAvailable,
     isPickupAvailable,
@@ -1980,10 +2066,9 @@ export default function Checkout() {
                                     <span className="text-red-500">*</span>
                                   </FormLabel>
                                   <FormControl>
-                                    <Input
-                                      type="datetime-local"
-                                      className="h-11"
-                                      {...field}
+                                    <PreorderDateTimePicker
+                                      value={field.value}
+                                      onChange={field.onChange}
                                     />
                                   </FormControl>
                                   <FormMessage />
@@ -1994,6 +2079,21 @@ export default function Checkout() {
                         )}
                       </CardContent>
                     </Card>
+
+                    {!form.watch("preOrder") && (
+                      <FulfillmentTimeCard
+                        deliveryType={deliveryType}
+                        leadMinutes={fulfillmentLeadMinutes}
+                        option={fulfillmentOption}
+                        customTime={fulfillmentTime}
+                        onOptionChange={(option) =>
+                          setValue("fulfillmentOption", option)
+                        }
+                        onCustomTimeChange={(value) =>
+                          setValue("fulfillmentTime", value)
+                        }
+                      />
+                    )}
 
                     <Card className="shadow-none dark:bg-cblack">
                       <CardContent className="p-6 md:p-8">

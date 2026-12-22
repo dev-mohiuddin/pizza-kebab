@@ -517,8 +517,8 @@ export default function QrCheckoutPage({
                         )}
                       >
                         {pickupServiceChargeEnabled && pickupServiceCharge > 0
-                          ? `+${formatCurrency(pickupServiceCharge)} service fee`
-                          : "No service fee"}
+                          ? `+${formatCurrency(pickupServiceCharge)} online ordering fee`
+                          : "No online ordering fee"}
                       </span>
                     </Button>
                     <Button
@@ -547,7 +547,7 @@ export default function QrCheckoutPage({
                         )}
                       >
                         {deliveryServiceChargeEnabled && deliveryServiceCharge > 0
-                          ? `+${formatCurrency(deliveryServiceCharge)} service fee`
+                          ? `+${formatCurrency(deliveryServiceCharge)} online ordering fee`
                           : "Direct delivery"}
                       </span>
                     </Button>
