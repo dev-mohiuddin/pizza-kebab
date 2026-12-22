@@ -1125,14 +1125,7 @@ export default function Checkout() {
 
   const fulfillmentLeadMinutes = useMemo(() => {
     if (deliveryType === "pickup") {
-      return readPositiveMinutes(
-        [
-          setting?.pickup_cooking_time,
-          setting?.cooking_time,
-          setting?.pickup_time,
-        ],
-        30,
-      );
+      return readPositiveMinutes([setting?.pickup_time], 30);
     }
 
     return readPositiveMinutes(

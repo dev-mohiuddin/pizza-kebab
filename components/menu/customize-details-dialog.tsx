@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Minus, Plus } from "lucide-react";
@@ -193,6 +193,30 @@ export default function CustomizeButton({
     number[]
   >([]);
 
+  const wasCustomizeOpenRef = useRef(false);
+
+  const resetCustomizationState = useCallback(() => {
+    const ids = (items?: any[]) =>
+      Array.isArray(items) ? items.map((item: any) => item.id) : [];
+
+    setSelectedVariant(foodItem?.selectedVariant?.id || null);
+    setSelectedAddOns(ids(foodItem?.add_ons));
+    setSelectedBases(ids(foodItem?.bases));
+    setSelectedCrusts(ids(foodItem?.crusts));
+    setSelectedSalads(ids(foodItem?.salads));
+    setSelectedSauces(ids(foodItem?.sauces));
+    setSelectedToppings(ids(foodItem?.toppings));
+    setSelectedModifiers([]);
+    setSelectedModifierPrefix(null);
+    setQuantity(1);
+    setRemovedDefaultAddOns([]);
+    setRemovedDefaultBases([]);
+    setRemovedDefaultCrusts([]);
+    setRemovedDefaultSalads([]);
+    setRemovedDefaultSauces([]);
+    setRemovedDefaultToppings([]);
+  }, [foodItem]);
+
   const { essentialMenu, loading } = useSelector(
     (state: any) => state.essentialMenu,
   );
@@ -344,10 +368,15 @@ export default function CustomizeButton({
   }, [totalPrice, quantity]);
 
   useEffect(() => {
+    if (open && !wasCustomizeOpenRef.current) {
+      resetCustomizationState();
+    }
+    wasCustomizeOpenRef.current = open;
+
     if (open) {
       dispatch(fetchEssentialMenu(foodItem?.menu_item_id));
     }
-  }, [foodItem.menu_item_id, open, dispatch]);
+  }, [foodItem.menu_item_id, open, dispatch, resetCustomizationState]);
 
   // Memoized toggle functions
   const toggleAddOn = useCallback(
@@ -762,6 +791,7 @@ export default function CustomizeButton({
     }
 
     dispatch(addItem(cartData));
+    resetCustomizationState();
     setOpen(false);
   }, [
     foodItem,
@@ -789,6 +819,7 @@ export default function CustomizeButton({
     essentialMenu?.toppings,
     essentialMenu?.modifiers,
     dispatch,
+    resetCustomizationState,
   ]);
 
   const dialogOpen = () => {
