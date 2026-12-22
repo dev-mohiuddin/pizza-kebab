@@ -26,6 +26,18 @@ export default async function Page({ params, searchParams }: FoodItemPageProps) 
   const categories =
     (await getMenuCategories(reservationId, reservationKey)) || [];
 
+  if (categories.length === 0) {
+    const queryParams = new URLSearchParams();
+    if (resolvedSearchParams) {
+      Object.entries(resolvedSearchParams).forEach(([k, v]) => {
+        if (typeof v === "string") queryParams.set(k, v);
+        else if (Array.isArray(v)) v.forEach((subV) => queryParams.append(k, subV));
+      });
+    }
+    const queryString = queryParams.toString();
+    redirect(`/reservation${queryString ? `?${queryString}` : ""}`);
+  }
+
   const currentCategory = categories.find((item: any) => item?.slug === category);
   const currentCategoryHasItems = Number(currentCategory?.items_count || 0) > 0;
 

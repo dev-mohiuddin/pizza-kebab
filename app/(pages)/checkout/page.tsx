@@ -67,8 +67,11 @@ import { OrderSuccessModal } from "@/components/checkout/order-success-modal";
 import PreorderDateTimePicker from "@/components/checkout/preorder-datetime-picker";
 import FulfillmentTimeCard from "@/components/checkout/fulfillment-time-card";
 import {
+  formatTimeLabel,
+  getEarliestFulfillmentTime,
   isFutureCalendarDay,
   isValidSameDayFutureTime,
+  parseLocalDateTime,
   readPositiveMinutes,
   resolveFulfillmentDateTime,
   toLocalDateTimeValue,
@@ -1476,7 +1479,14 @@ export default function Checkout() {
           fulfillmentLeadMinutes,
         );
         if (!isValidSameDayFutureTime(selectedTime, fulfillmentLeadMinutes)) {
-          toast.error("Please choose an available pickup or delivery time.");
+          const earliest = getEarliestFulfillmentTime(fulfillmentLeadMinutes);
+          toast.error(
+            (values.fulfillmentOption || "asap") === "custom"
+              ? parseLocalDateTime(values.fulfillmentTime)
+                ? `Please choose a time at or after ${formatTimeLabel(earliest)} today.`
+                : "Please choose a time for today."
+              : "Please choose an available pickup or delivery time.",
+          );
           return;
         }
       }
@@ -1893,9 +1903,13 @@ export default function Checkout() {
         fulfillmentLeadMinutes,
       );
       if (!isValidSameDayFutureTime(selectedTime, fulfillmentLeadMinutes)) {
+        const earliest = getEarliestFulfillmentTime(fulfillmentLeadMinutes);
+        const customValue = form.getValues("fulfillmentTime");
         toast.error(
           option === "custom"
-            ? "Please choose a later time today."
+            ? parseLocalDateTime(customValue)
+              ? `Please choose a time at or after ${formatTimeLabel(earliest)} today.`
+              : "Please choose a time for today."
             : "Please choose an available pickup or delivery time.",
         );
         return;

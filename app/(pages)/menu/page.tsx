@@ -1,4 +1,3 @@
-
 import { redirect } from "next/navigation";
 import { getMenuCategories } from "@/lib/api/server-api";
 import { appendSearchParams } from "@/lib/reservation-query";
@@ -49,6 +48,9 @@ export default async function Menu({ searchParams }: MenuPageProps) {
     redirect(appendSearchParams(`/menu/${foodMenu[0].slug}`, resolvedSearchParams));
   }
 
-  redirect(appendSearchParams("/", resolvedSearchParams));
+  return (
+    <div className="text-center py-20 text-muted-foreground">
+      No category available
+    </div>
+  );
 }
-

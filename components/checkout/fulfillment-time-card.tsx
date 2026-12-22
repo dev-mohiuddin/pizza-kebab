@@ -7,6 +7,7 @@ import TimeSelectInput from "@/components/checkout/time-select-input";
 import { cn } from "@/lib/utils";
 import {
   type FulfillmentTimeOption,
+  formatTimeLabel,
   getEarliestFulfillmentTime,
   hasRemainingSameDayTime,
 } from "@/lib/checkout-fulfillment-time";
@@ -130,6 +131,12 @@ export default function FulfillmentTimeCard({
               }}
             />
           </div>
+        )}
+
+        {isCustom && canChooseLaterTime && (
+          <p className="mt-2 pl-7 text-xs text-muted-foreground">
+            Earliest available today: {formatTimeLabel(earliest)}
+          </p>
         )}
 
         {!canChooseLaterTime && (

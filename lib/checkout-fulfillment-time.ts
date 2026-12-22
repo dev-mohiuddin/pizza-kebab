@@ -70,68 +70,164 @@ export function formatTimeLabel(date: Date): string {
   return `${hour12}:${minutes} ${period}`;
 }
 
+export function getHour12(date: Date): number {
+  return date.getHours() % 12 || 12;
+}
+
+export function getPeriod(date: Date): "AM" | "PM" {
+  return date.getHours() >= 12 ? "PM" : "AM";
+}
+
+export function toHour24(hour12: number, period: "AM" | "PM"): number {
+  if (period === "AM") return hour12 === 12 ? 0 : hour12;
+  return hour12 === 12 ? 12 : hour12 + 12;
+}
+
+export function filterTimeDraft(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/\./g, ":")
+    .replace(/[^0-9:APM ]/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, 12);
+}
+
 export function sanitizeTimeDraft(raw: string): string {
-  const upper = raw.toUpperCase();
-  const periodIndex = upper.search(/[AP]/);
-  const timePart = periodIndex >= 0 ? upper.slice(0, periodIndex) : upper;
-  const periodPart = periodIndex >= 0 ? upper.slice(periodIndex) : "";
-  const colonIndex = timePart.indexOf(":");
+  return filterTimeDraft(raw);
+}
 
-  let hour = "";
-  let minute = "";
-  let hasColon = colonIndex >= 0;
+function resolvePeriod(periodRaw?: string): "AM" | "PM" | null {
+  if (!periodRaw) return null;
+  if (periodRaw === "A" || periodRaw === "AM") return "AM";
+  if (periodRaw === "P" || periodRaw === "PM") return "PM";
+  return null;
+}
 
-  if (hasColon) {
-    hour = timePart.slice(0, colonIndex).replace(/\D/g, "").slice(0, 2);
-    minute = timePart.slice(colonIndex + 1).replace(/\D/g, "").slice(0, 2);
-  } else {
-    const digits = timePart.replace(/\D/g, "");
-    if (digits.length <= 2) {
-      hour = digits;
-    } else {
-      hour = digits.slice(0, digits.length - 2);
-      minute = digits.slice(-2);
-      hasColon = true;
-    }
+function fromHourPeriod(
+  hour: number,
+  minutes: number,
+  periodRaw?: string,
+): { hours: number; minutes: number } | null {
+  if (!Number.isInteger(hour) || !Number.isInteger(minutes)) return null;
+  if (minutes < 0 || minutes > 59) return null;
+
+  const period = resolvePeriod(periodRaw);
+  if (period) {
+    if (hour < 1 || hour > 12) return null;
+    return { hours: toHour24(hour, period), minutes };
   }
 
-  if (hour.length === 2 && (Number(hour) < 1 || Number(hour) > 12)) {
-    hour = hour.slice(0, 1);
-  }
-  if (hour === "0") hour = "";
-  if (minute.length === 2 && Number(minute) > 59) {
-    minute = minute.slice(0, 1);
+  if (hour === 0 || (hour >= 13 && hour <= 23)) {
+    return { hours: hour, minutes };
   }
 
-  let period = "";
-  if (hour || hasColon || minute) {
-    const compactPeriod = periodPart.replace(/[^APM]/g, "");
-    if (compactPeriod.startsWith("AM")) period = "AM";
-    else if (compactPeriod.startsWith("PM")) period = "PM";
-    else if (compactPeriod.startsWith("A")) period = "A";
-    else if (compactPeriod.startsWith("P")) period = "P";
-  }
-
-  let draft = hour;
-  if (hasColon || minute) draft += `:${minute}`;
-  if (period) draft += `${draft ? " " : ""}${period}`;
-  return draft;
+  return null;
 }
 
 export function parseTimeInput(
   raw: string,
 ): { hours: number; minutes: number } | null {
-  const value = raw.trim().toUpperCase().replace(/\s+/g, " ");
-  const match = value.match(/^(1[0-2]|[1-9]):([0-5]\d) (AM|PM)$/);
-  if (!match) return null;
+  const value = filterTimeDraft(raw).trim();
+  if (!value) return null;
 
-  let hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  const period = match[3] as "AM" | "PM";
+  const colonMatch = value.match(
+    /^(\d{1,2}):(\d{1,2})(?:\s*(AM|PM|A|P))?$/,
+  );
+  if (colonMatch) {
+    return fromHourPeriod(
+      Number(colonMatch[1]),
+      Number(colonMatch[2]),
+      colonMatch[3],
+    );
+  }
 
-  if (period === "AM") hours = hours === 12 ? 0 : hours;
-  if (period === "PM") hours = hours === 12 ? 12 : hours + 12;
-  return { hours, minutes };
+  const hourPeriodMatch = value.match(/^(\d{1,2})\s*(AM|PM|A|P)$/);
+  if (hourPeriodMatch) {
+    return fromHourPeriod(Number(hourPeriodMatch[1]), 0, hourPeriodMatch[2]);
+  }
+
+  const hourColonPeriodMatch = value.match(/^(\d{1,2}):\s*(AM|PM|A|P)$/);
+  if (hourColonPeriodMatch) {
+    return fromHourPeriod(
+      Number(hourColonPeriodMatch[1]),
+      0,
+      hourColonPeriodMatch[2],
+    );
+  }
+
+  const compactMatch = value.match(/^(\d{3,4})\s*(AM|PM|A|P)?$/);
+  if (compactMatch) {
+    const digits = compactMatch[1];
+    const hour =
+      digits.length === 3 ? Number(digits.slice(0, 1)) : Number(digits.slice(0, 2));
+    const minutes = Number(digits.slice(-2));
+    return fromHourPeriod(hour, minutes, compactMatch[2]);
+  }
+
+  return null;
+}
+
+export function needsMeridiem(raw: string): boolean {
+  const value = filterTimeDraft(raw).trim();
+  return /^(\d{1,2}|\d{1,2}:\d{1,2}|\d{3,4})$/.test(value);
+}
+
+export function isCompleteTimeDraft(raw: string): boolean {
+  const value = filterTimeDraft(raw).trim();
+  return (
+    /^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/.test(value) ||
+    /^(\d{1,2}):\s*(AM|PM)$/.test(value) ||
+    /^(\d{3,4})\s*(AM|PM)$/.test(value) ||
+    /^([01]?\d|2[0-3]):[0-5]\d$/.test(value)
+  );
+}
+
+export function isSelectableTime(
+  date: Date,
+  hours: number,
+  minutes: number,
+  minTime?: Date | null,
+): boolean {
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return false;
+  const next = combineDateAndTime(date, hours, minutes);
+  if (!isSameCalendarDay(next, date)) return false;
+  if (minTime && next.getTime() < minTime.getTime()) return false;
+  return true;
+}
+
+export function findEarliestMinute(
+  date: Date,
+  hours: number,
+  minTime?: Date | null,
+  preferredMinute = 0,
+): number | null {
+  if (isSelectableTime(date, hours, preferredMinute, minTime)) {
+    return preferredMinute;
+  }
+
+  for (let minute = 0; minute < 60; minute += 1) {
+    if (isSelectableTime(date, hours, minute, minTime)) return minute;
+  }
+
+  return null;
+}
+
+export function hasSelectableTimeInPeriod(
+  date: Date,
+  period: "AM" | "PM",
+  minTime?: Date | null,
+): boolean {
+  for (let hour12 = 1; hour12 <= 12; hour12 += 1) {
+    if (findEarliestMinute(date, toHour24(hour12, period), minTime) != null) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function laterTimeMessage(minTime?: Date | null): string {
+  if (!minTime) return "Please choose a valid time.";
+  return `Please choose a time at or after ${formatTimeLabel(minTime)} today.`;
 }
 
 export function getEarliestFulfillmentTime(

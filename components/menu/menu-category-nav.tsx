@@ -54,11 +54,7 @@ export default function MenuCategoryNav({
   );
 
   if (visibleCategories.length === 0) {
-    return (
-      <div className="text-center py-4 text-muted-foreground text-sm">
-        No menu categories available at the moment.
-      </div>
-    );
+    return null;
   }
 
   return (

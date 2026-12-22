@@ -25,6 +25,10 @@ export default async function Page({ params, searchParams }: FoodItemPageProps) 
 
   const categories = (await getMenuCategories(reservationId, reservationKey)) || [];
 
+  if (categories.length === 0) {
+    redirect(appendSearchParams("/menu", resolvedSearchParams));
+  }
+
   const currentCategory = categories.find((item: any) => item?.slug === category);
   const currentCategoryHasItems = Number(currentCategory?.items_count || 0) > 0;
 

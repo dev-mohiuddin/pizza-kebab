@@ -19,7 +19,15 @@ export default async function ReservationPage({ searchParams }: ReservationPageP
     (item: any) => Number(item?.items_count || 0) > 0
   );
 
-  const targetCategory = firstAvailable?.slug || foodMenu?.[0]?.slug || "drink";
+  const targetCategory = firstAvailable?.slug || foodMenu?.[0]?.slug;
+
+  if (!targetCategory) {
+    return (
+      <div className="text-center py-20 text-muted-foreground">
+        No category available
+      </div>
+    );
+  }
 
   const queryParams = new URLSearchParams();
   if (resolvedParams) {
@@ -39,4 +47,3 @@ export default async function ReservationPage({ searchParams }: ReservationPageP
 
   redirect(targetPath);
 }
-
