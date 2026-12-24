@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { appendNestedQuery } from "@/lib/api/build-query";
-import { baseUrl, getApiHeaders } from "@/lib/https";
+import {
+  buildQuoteQuery,
+  proxyQuoteRequest,
+} from "@/lib/api/backend-proxy";
 
 const OPTIONAL_KEYS = [
   "delivery_fee",
@@ -14,81 +16,31 @@ const OPTIONAL_KEYS = [
 ] as const;
 
 async function proxyDiscount(payload: Record<string, any>) {
-  try {
-    const queryParamsObj = new URLSearchParams({
-      loyalty_discount_code: (payload.loyalty_discount_code || "")
-        .toString()
-        .trim(),
-      order_types: payload.order_types || "",
-      sub_total: payload.sub_total?.toString() || "",
-    });
+  const body: Record<string, unknown> = {
+    loyalty_discount_code: (payload.loyalty_discount_code || "")
+      .toString()
+      .trim(),
+    order_types: payload.order_types || "",
+    sub_total: payload.sub_total?.toString() || "",
+  };
 
-    for (const key of OPTIONAL_KEYS) {
-      const val = payload[key];
-      if (val !== undefined && val !== null && val !== "") {
-        queryParamsObj.set(key, val.toString());
-      }
+  for (const key of OPTIONAL_KEYS) {
+    const val = payload[key];
+    if (val !== undefined && val !== null && val !== "") {
+      body[key] = val.toString();
     }
-
-    // Backend is GET-only and expects PHP array query params for items
-    if (Array.isArray(payload.items)) {
-      appendNestedQuery(queryParamsObj, "items", payload.items);
-    }
-
-    const queryParams = queryParamsObj.toString();
-    const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
-    const apiUrl = `${baseUrl}/api/online-order/restaurant/${restaurantId}/calculation_loyalty_discount?${queryParams}`;
-
-    const response = await fetch(apiUrl, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...getApiHeaders(),
-      },
-      cache: "no-store",
-    });
-
-    const responseText = await response.text();
-    let data: any = null;
-    if (responseText) {
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        data = null;
-      }
-    }
-
-    if (!response.ok) {
-      const message =
-        data?.message ||
-        data?.error ||
-        `API Error: ${response.status} ${response.statusText}`;
-
-      return NextResponse.json(
-        {
-          status: "failure",
-          message,
-          ...(data?.errors ? { errors: data.errors } : {}),
-          ...(data?.data ? { data: data.data } : {}),
-        },
-        { status: response.status },
-      );
-    }
-
-    return NextResponse.json(
-      data ?? { status: "failure", message: "Empty upstream response" },
-      { status: response.status },
-    );
-  } catch (error: any) {
-    return NextResponse.json(
-      {
-        status: "failure",
-        message: error?.message || "Failed to calculate discount",
-      },
-      { status: 500 },
-    );
   }
+
+  if (Array.isArray(payload.items)) {
+    body.items = payload.items;
+  }
+
+  return proxyQuoteRequest(
+    "/calculation_loyalty_discount",
+    body,
+    buildQuoteQuery(body, payload.items),
+    "Failed to calculate discount",
+  );
 }
 
 export async function GET(req: NextRequest) {
@@ -121,8 +73,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const payload = await req.json();
-    return proxyDiscount(payload);
+    return proxyDiscount(await req.json());
   } catch (error: any) {
     return NextResponse.json(
       {
