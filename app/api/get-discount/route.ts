@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  buildQuoteQuery,
-  proxyQuoteRequest,
-} from "@/lib/api/backend-proxy";
+import { proxyQuoteRequest } from "@/lib/api/backend-proxy";
 
 const OPTIONAL_KEYS = [
   "delivery_fee",
@@ -38,7 +35,6 @@ async function proxyDiscount(payload: Record<string, any>) {
   return proxyQuoteRequest(
     "/calculation_loyalty_discount",
     body,
-    buildQuoteQuery(body, payload.items),
     "Failed to calculate discount",
   );
 }

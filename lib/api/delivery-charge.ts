@@ -29,7 +29,6 @@ export interface DeliveryChargeResponse {
 export const getDeliveryCharge = async (data: {
   postcode: string;
   order_total: number | string;
-  items?: any[];
 }): Promise<DeliveryChargeResponse> => {
   const response = await fetch(`/api/delivery-charge`, {
     method: "POST",

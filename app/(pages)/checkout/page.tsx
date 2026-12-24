@@ -1804,7 +1804,6 @@ export default function Checkout() {
         const res = await getDeliveryCharge({
           postcode: normalizedPostcode,
           order_total: rawOrderTotal.toFixed(2),
-          items: itemsPayload,
         });
 
         if (res?.status === "failure" || !res?.data) {
@@ -1864,7 +1863,7 @@ export default function Checkout() {
         setIsDeliveryChargeLoading(false);
       }
     },
-    [totalPrice, itemsPayload],
+    [totalPrice],
   );
 
   const handleContinue = useCallback(async () => {

@@ -1,32 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { appendNestedQuery } from "@/lib/api/build-query";
 import { baseUrl, getApiHeaders } from "@/lib/https";
-
-const backendHeaders = () => ({
-  Accept: "application/json",
-  "Content-Type": "application/json",
-  ...getApiHeaders(),
-});
-
-export function buildQuoteQuery(
-  fields: Record<string, unknown>,
-  items?: unknown,
-) {
-  const params = new URLSearchParams();
-
-  Object.entries(fields).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === "") return;
-    if (typeof value === "object") return;
-    params.set(key, String(value));
-  });
-
-  if (Array.isArray(items)) {
-    appendNestedQuery(params, "items", items);
-  }
-
-  return params.toString();
-}
 
 async function readBackendJson(response: Response) {
   const text = await response.text();
@@ -42,28 +16,21 @@ async function readBackendJson(response: Response) {
 export async function proxyQuoteRequest(
   path: string,
   payload: Record<string, unknown>,
-  query: string,
   fallbackMessage: string,
 ) {
   try {
     const restaurantId = process.env.NEXT_PUBLIC_RESTAURANT_ID || "1";
     const url = `${baseUrl}/api/online-order/restaurant/${restaurantId}${path}`;
-    const postResponse = await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
-      headers: backendHeaders(),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...getApiHeaders(),
+      },
       body: JSON.stringify(payload),
       cache: "no-store",
     });
-
-    // Keep GET fallback until every backend route accepts POST.
-    const response =
-      postResponse.status === 405
-        ? await fetch(`${url}?${query}`, {
-            method: "GET",
-            headers: backendHeaders(),
-            cache: "no-store",
-          })
-        : postResponse;
 
     const data = await readBackendJson(response);
 
