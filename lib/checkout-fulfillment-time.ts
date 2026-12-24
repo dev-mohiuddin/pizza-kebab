@@ -48,8 +48,60 @@ export function toLocalDateTimeValue(date: Date): string {
 
 export function parseLocalDateTime(value?: string | null): Date | null {
   if (!value) return null;
-  const parsed = new Date(value);
+  const raw = String(value).trim();
+  const localMatch = raw.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/,
+  );
+  if (localMatch) {
+    const parsed = new Date(
+      Number(localMatch[1]),
+      Number(localMatch[2]) - 1,
+      Number(localMatch[3]),
+      Number(localMatch[4]),
+      Number(localMatch[5]),
+      Number(localMatch[6] || 0),
+    );
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const parsed = new Date(raw);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function formatReadyWhen(date: Date, now = new Date()): string {
+  const time = formatTimeLabel(date);
+  if (isSameCalendarDay(date, now)) return time;
+
+  const day = date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+  return date.getFullYear() !== now.getFullYear()
+    ? `${day} ${date.getFullYear()}, ${time}`
+    : `${day}, ${time}`;
+}
+
+export function getOrderReadyText(
+  orderData: any,
+  asapMinutes?: unknown,
+): string {
+  const orderType = String(orderData?.order_type || "pickup").toLowerCase();
+  const timeOption = String(
+    orderData?.delivery?.time_option || orderData?.time_option || "",
+  ).toLowerCase();
+
+  if (timeOption === "custom") {
+    const requestedAt = parseLocalDateTime(
+      orderData?.delivery?.requested_time || orderData?.requested_time,
+    );
+    if (requestedAt) {
+      const when = formatReadyWhen(requestedAt);
+      return orderType === "delivery"
+        ? `Delivery by ${when}`
+        : `Pickup at ${when}`;
+    }
+  }
+
+  return asapMinutes ? `~${asapMinutes} mins` : "";
 }
 
 export function combineDateAndTime(
