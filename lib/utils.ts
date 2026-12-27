@@ -145,6 +145,22 @@ export function formatCurrency(
 export const getCurrencySymbol = (currency?: string): string =>
   formatCurrency(undefined, currency);
 
+const hasMenuPrice = (value: unknown) =>
+  value !== undefined && value !== null && value !== "";
+
+/** Combo meals store price on the item, not on variants. Prefer in_price, then out_price. */
+export function getComboMealPrice(foodItem?: {
+  in_price?: number | string | null;
+  out_price?: number | string | null;
+  price?: number | string | null;
+} | null): number | string {
+  if (hasMenuPrice(foodItem?.in_price)) return foodItem?.in_price as number | string;
+  if (hasMenuPrice(foodItem?.out_price)) return foodItem?.out_price as number | string;
+  if (hasMenuPrice(foodItem?.price)) return foodItem?.price as number | string;
+  return 0;
+}
+
+
 
 export function calculateVAT(
   amount: number,

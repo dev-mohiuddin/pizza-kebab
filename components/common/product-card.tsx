@@ -7,7 +7,7 @@ import InfoButton from "../menu/info-details-dialog";
 import CustomizeButton from "../menu/customize-details-dialog";
 import Image from "next/image";
 import AddToCartButton from "../menu/add-to-cart-button";
-import { formatLabel, formatCurrency } from "@/lib/utils";
+import { formatLabel, formatCurrency, getComboMealPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MotionDiv } from "@/components/ui/motion";
 import { foodItemVariant } from "@/lib/animation-variants";
@@ -218,14 +218,9 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
               </span>
 
               {foodItem?.combo_items ? (
-                <div>
-                  <span className="text-base font-bold text-cyellow">
-                    {formatCurrency(foodItem?.discount_price)}
-                  </span>
-                  <small className="ml-1 line-through text-muted-foreground text-xs">
-                    {formatCurrency(price)}
-                  </small>
-                </div>
+                <span className="text-base font-bold text-cyellow">
+                  {formatCurrency(getComboMealPrice(foodItem))}
+                </span>
               ) : (
                 <span className="text-base font-bold text-cyellow">{formatCurrency(price)}</span>
               )}
@@ -325,12 +320,9 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
             </span>
 
             {foodItem?.combo_items ? (
-              <div>
-                <span className="text-lg font-bold text-cyellow">
-                  {formatCurrency(foodItem?.discount_price)}
-                </span>
-                <small className="ml-1 line-through">{formatCurrency(price)}</small>
-              </div>
+              <span className="text-lg font-bold text-cyellow">
+                {formatCurrency(getComboMealPrice(foodItem))}
+              </span>
             ) : (
               <span className="text-lg font-bold text-cyellow">{formatCurrency(price)}</span>
             )}

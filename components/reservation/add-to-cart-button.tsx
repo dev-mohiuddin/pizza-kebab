@@ -5,6 +5,7 @@ import { addItem } from "@/redux/slices/cart-slice";
 import { AppDispatch } from "@/redux";
 import { v4 as uuidv4 } from "uuid";
 import { useCartAnimation } from "@/providers/cart-animation-provider";
+import { getComboMealPrice } from "@/lib/utils";
 
 function AddToCartButton({ foodItem }: { foodItem: any }) {
   const dispatch = useDispatch<AppDispatch>();
@@ -15,12 +16,13 @@ function AddToCartButton({ foodItem }: { foodItem: any }) {
     : null;
 
   const handleAddToCart = () => {
-    const price =
-      discount_price ||
-      foodItem?.selectedVariant?.in_price ||
-      foodItem?.price ||
-      foodItem?.in_price ||
-      0;
+    const price = foodItem?.combo_items
+      ? getComboMealPrice(foodItem)
+      : discount_price ||
+        foodItem?.selectedVariant?.in_price ||
+        foodItem?.price ||
+        foodItem?.in_price ||
+        0;
     const cartData: any = {
       uuid: uuidv4(),
       id: foodItem?.id,

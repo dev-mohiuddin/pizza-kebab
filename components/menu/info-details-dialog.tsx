@@ -11,7 +11,7 @@ import {
 import Image from "next/image";
 import { Button } from "../ui/button";
 import CustomizeButton from "./customize-details-dialog";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, getComboMealPrice } from "@/lib/utils";
 
 export default function InfoButton({ foodItem }: { foodItem: any }) {
   const [open, setOpen] = useState(false);
@@ -94,12 +94,9 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
               {/* Right Side Info */}
               <div className="flex flex-col gap-4">
                 {foodItem?.combo_items ? (
-                  <div>
-                    <h3 className="text-xl font-medium text-[#C08C5D]">
-                      {formatCurrency(foodItem?.discount_price)}
-                    </h3>
-                    <small className="ml-1 line-through">{formatCurrency(price)}</small>
-                  </div>
+                  <h3 className="text-xl font-medium text-[#C08C5D]">
+                    {formatCurrency(getComboMealPrice(foodItem))}
+                  </h3>
                 ) : (
                   <h3 className="text-xl font-medium text-[#C08C5D]">
                     {formatCurrency(price)}
