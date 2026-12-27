@@ -11,7 +11,7 @@ import {
 import Image from "next/image";
 import { Button } from "../ui/button";
 import CustomizeButton from "./customize-details-dialog";
-import { formatCurrency, getComboMealPrice } from "@/lib/utils";
+import { formatCurrency, getFoodItemChannelPrice } from "@/lib/utils";
 
 export default function InfoButton({ foodItem }: { foodItem: any }) {
   const [open, setOpen] = useState(false);
@@ -20,9 +20,7 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
   const variant = foodItem?.selectedVariant;
   const displayName = variant ? `${foodItem?.name}` : foodItem?.name;
   const calorie = variant ? variant.calorie_amount : foodItem?.calorie || "0";
-  const price = variant
-    ? variant.in_price
-    : foodItem?.price || foodItem?.in_price || "0";
+  const price = getFoodItemChannelPrice(foodItem, "reservation");
 
   const openCustomize = () => {
     setOpen(false);
@@ -91,15 +89,9 @@ export default function InfoButton({ foodItem }: { foodItem: any }) {
 
               {/* Right Side Info */}
               <div className="flex flex-col gap-4">
-                {foodItem?.combo_items ? (
-                  <h3 className="text-xl font-medium text-[#C08C5D]">
-                    {formatCurrency(getComboMealPrice(foodItem))}
-                  </h3>
-                ) : (
-                  <h3 className="text-xl font-medium text-[#C08C5D]">
-                    {formatCurrency(price)}
-                  </h3>
-                )}
+                <h3 className="text-xl font-medium text-[#C08C5D]">
+                  {formatCurrency(price)}
+                </h3>
 
                 {/* Tags Row */}
                 {foodItem?.allergens?.length > 0 && (

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Minus, Plus } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, filterVariantsForChannel, getChannelPrice } from "@/lib/utils";
 import { useState, useMemo, useCallback } from "react";
 import { updateQuantity, removeItem, addItem } from "@/redux/slices/cart-slice";
 import { fetchEssentialMenu } from "@/redux/slices/essentail-menu-slice";
@@ -134,6 +134,7 @@ export default function EditCartItemDialog({
 }: EditCartItemDialogProps) {
   const dispatch = useDispatch<AppDispatch>();
   const foodItem = cartItem?.main_item;
+  const priceChannel = cartItem?.type === "reservation" ? "reservation" : "online";
 
   // Initialize states from cart data (including both defaults and extras)
   const [selectedVariant, setSelectedVariant] = useState<number | null>(
@@ -224,11 +225,16 @@ export default function EditCartItemDialog({
   );
 
   // Get selected variant data
+  const channelVariants = useMemo(
+    () => filterVariantsForChannel(foodItem?.variants, priceChannel),
+    [foodItem?.variants, priceChannel],
+  );
+
   const selectedVariantData = useMemo(
     () =>
-      foodItem?.variants?.find((v: any) => v.id === selectedVariant) ||
+      channelVariants.find((v: any) => v.id === selectedVariant) ||
       foodItem?.selectedVariant,
-    [selectedVariant, foodItem?.variants, foodItem?.selectedVariant],
+    [selectedVariant, channelVariants, foodItem?.selectedVariant],
   );
 
   const displayName = selectedVariantData
@@ -239,11 +245,13 @@ export default function EditCartItemDialog({
   const totalPrice = useMemo(() => {
     // Determine base price: use selected variant price if available, otherwise use original cart item's per-unit price
     let basePrice = 0;
-    if (selectedVariantData?.out_price) {
-      // If variant is selected, use its price
-      basePrice = parseFloat(selectedVariantData.out_price) || 0;
+    const channelPrice =
+      getChannelPrice(selectedVariantData, priceChannel) ||
+      getChannelPrice(foodItem, priceChannel);
+    if (channelPrice) {
+      basePrice = parseFloat(String(channelPrice)) || 0;
     } else {
-      const totalCartPrice = cartItem?.price || cartItem?.out_price || 0;
+      const totalCartPrice = cartItem?.price || 0;
       basePrice = cartItem?.quantity > 0 ? totalCartPrice : totalCartPrice;
     }
 
@@ -337,7 +345,8 @@ export default function EditCartItemDialog({
     return ((basePrice + totalExtraPrice) * quantity).toFixed(2);
   }, [
     selectedVariantData,
-    foodItem?.out_price,
+    foodItem,
+    priceChannel,
     selectedAddOns,
     selectedBases,
     selectedCrusts,
@@ -918,15 +927,15 @@ export default function EditCartItemDialog({
           </div>
 
           {/* Variants Section */}
-          {foodItem?.variants && foodItem.variants.length > 0 && (
+          {channelVariants.length > 0 && (
             <>
               <SectionHeader title="Choose Size" />
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
-                {foodItem.variants.map((variant: any) => (
+                {channelVariants.map((variant: any) => (
                   <OptionCard
                     key={variant.id}
                     label={variant.name}
-                    subLabel={formatCurrency(variant.out_price)}
+                    subLabel={formatCurrency(getChannelPrice(variant, priceChannel) || 0)}
                     tooltip={variant.name.length > 15}
                     selected={selectedVariant === variant.id}
                     onClick={() => setSelectedVariant(variant.id)}

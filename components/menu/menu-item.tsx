@@ -5,6 +5,7 @@ import ProductCard from "../common/product-card";
 import { MotionDiv } from "@/components/ui/motion";
 import { fadeIn } from "@/lib/animation-variants";
 import Pagination, { PageSizeSelector, PaginationRange } from "../common/pagination";
+import { filterVariantsForChannel } from "@/lib/utils";
 
 export default function MenuItem({ foodItems }: { foodItems: any | null }) {
   const [currentPage, setCurrentPage] = useState(1);
@@ -16,7 +17,7 @@ export default function MenuItem({ foodItems }: { foodItems: any | null }) {
 
     return foodItems.flatMap((item: any) => {
       if (item.variants && item.variants.length > 0) {
-        return item.variants.map((variant: any) => ({
+        return filterVariantsForChannel(item.variants, "online").map((variant: any) => ({
           ...item,
           selectedVariant: variant,
           uniqueKey: `item-${item.id}-variant-${variant.id}`,

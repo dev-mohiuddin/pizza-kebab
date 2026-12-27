@@ -145,22 +145,109 @@ export function formatCurrency(
 export const getCurrencySymbol = (currency?: string): string =>
   formatCurrency(undefined, currency);
 
-const hasMenuPrice = (value: unknown) =>
-  value !== undefined && value !== null && value !== "";
+export type MenuPriceChannel = "online" | "reservation";
 
-/** Combo meals store price on the item, not on variants. Prefer in_price, then out_price. */
-export function getComboMealPrice(foodItem?: {
-  in_price?: number | string | null;
-  out_price?: number | string | null;
-  price?: number | string | null;
-} | null): number | string {
-  if (hasMenuPrice(foodItem?.in_price)) return foodItem?.in_price as number | string;
-  if (hasMenuPrice(foodItem?.out_price)) return foodItem?.out_price as number | string;
-  if (hasMenuPrice(foodItem?.price)) return foodItem?.price as number | string;
-  return 0;
+export const hasMenuPrice = (value: unknown) => {
+  if (value === undefined || value === null || value === "") return false;
+  const amount = Number(value);
+  return !Number.isNaN(amount) && amount > 0;
+};
+
+export function getMenuPriceChannel(
+  reservationId?: string | null,
+  channel?: MenuPriceChannel | null,
+): MenuPriceChannel {
+  if (channel === "reservation" || channel === "online") return channel;
+  return reservationId ? "reservation" : "online";
 }
 
+export function getChannelPrice(
+  source?: {
+    in_price?: number | string | null;
+    out_price?: number | string | null;
+  } | null,
+  channel: MenuPriceChannel = "online",
+): number | string | null {
+  const value = channel === "reservation" ? source?.in_price : source?.out_price;
+  return hasMenuPrice(value) ? (value as number | string) : null;
+}
 
+/** Combo meals keep price on the item. Other items use the selected variant when present. */
+export function getFoodItemChannelPrice(
+  foodItem?: {
+    combo_items?: unknown;
+    selectedVariant?: {
+      in_price?: number | string | null;
+      out_price?: number | string | null;
+    } | null;
+    in_price?: number | string | null;
+    out_price?: number | string | null;
+  } | null,
+  channel: MenuPriceChannel = "online",
+): number | string {
+  if (foodItem?.combo_items) {
+    return getChannelPrice(foodItem, channel) ?? 0;
+  }
+  if (foodItem?.selectedVariant) {
+    return getChannelPrice(foodItem.selectedVariant, channel) ?? 0;
+  }
+  return getChannelPrice(foodItem, channel) ?? 0;
+}
+
+export function getComboMealPrice(
+  foodItem?: {
+    in_price?: number | string | null;
+    out_price?: number | string | null;
+  } | null,
+  channel: MenuPriceChannel = "online",
+): number | string {
+  return getChannelPrice(foodItem, channel) ?? 0;
+}
+
+export function filterVariantsForChannel(
+  variants: any[] | null | undefined,
+  channel: MenuPriceChannel,
+): any[] {
+  return (variants || []).filter((variant) => getChannelPrice(variant, channel) !== null);
+}
+
+export function itemHasChannelPrice(
+  item?: {
+    variants?: Array<{
+      in_price?: number | string | null;
+      out_price?: number | string | null;
+    }> | null;
+    in_price?: number | string | null;
+    out_price?: number | string | null;
+  } | null,
+  channel: MenuPriceChannel = "online",
+): boolean {
+  if (item?.variants && item.variants.length > 0) {
+    return filterVariantsForChannel(item.variants, channel).length > 0;
+  }
+  return getChannelPrice(item, channel) !== null;
+}
+
+export function filterMenuItemsForChannel(
+  items: any[] | null | undefined,
+  channel: MenuPriceChannel,
+): any[] {
+  return (items || []).flatMap((item) => {
+    if (item?.variants && item.variants.length > 0) {
+      const variants = filterVariantsForChannel(item.variants, channel);
+      if (variants.length === 0) return [];
+      return [{ ...item, variants }];
+    }
+    return itemHasChannelPrice(item, channel) ? [item] : [];
+  });
+}
+
+export function getFirstChannelVariant(
+  variants: any[] | null | undefined,
+  channel: MenuPriceChannel = "online",
+): any | null {
+  return filterVariantsForChannel(variants, channel)[0] ?? null;
+}
 
 export function calculateVAT(
   amount: number,

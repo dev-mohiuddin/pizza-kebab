@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getErrorMessage } from "@/lib/api/get-error-message";
 import { baseUrl, getApiHeaders } from "@/lib/https";
+import { filterMenuItemsForChannel } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
   const restaurantId =
@@ -39,6 +40,9 @@ export async function GET(req: NextRequest) {
     }
 
     const data = await response.json();
+    if (Array.isArray(data?.data?.items)) {
+      data.data.items = filterMenuItemsForChannel(data.data.items, "online");
+    }
     return NextResponse.json(data, { status: response.status });
   } catch (error: any) {
     if (error?.name === "AbortError") {

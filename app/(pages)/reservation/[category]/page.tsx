@@ -66,7 +66,7 @@ export default async function Page({ params, searchParams }: FoodItemPageProps) 
   }
 
   const firstMenuItemId = currentCategory?.id;
-  const menuDataPromise = getMenuItemsByMenuId(firstMenuItemId, reservationId, reservationKey);
+  const menuDataPromise = getMenuItemsByMenuId(firstMenuItemId, reservationId, reservationKey, "reservation");
 
   return (
     <div>

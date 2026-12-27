@@ -4,7 +4,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { MotionDiv, MotionSection } from "@/components/ui/motion";
 import { fadeInUp, staggerContainer } from "@/lib/animation-variants";
-import { formatLabel, formatCurrency, getComboMealPrice } from "@/lib/utils";
+import { formatLabel, formatCurrency, filterMenuItemsForChannel, getFirstChannelVariant, getFoodItemChannelPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import AddToCartButton from "@/components/menu/add-to-cart-button";
 import CustomizeButton from "@/components/menu/customize-details-dialog";
@@ -26,9 +26,7 @@ const TopSellingCardSkeleton = () => (
 const TopSellingCard = ({ foodItem }: { foodItem: any }) => {
   const variant = foodItem?.selectedVariant;
   const calorie = variant ? variant.calorie_amount : foodItem?.calorie || "0";
-  const price = variant
-    ? variant.out_price
-    : foodItem?.price || foodItem?.out_price || "0";
+  const price = getFoodItemChannelPrice(foodItem, "online");
 
   return (
     <MotionDiv
@@ -71,7 +69,7 @@ const TopSellingCard = ({ foodItem }: { foodItem: any }) => {
           {foodItem?.combo_items ? (
             <div className="flex items-center gap-1.5 bg-cblack/90 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-cyellow/40 shadow-lg">
               <span className="text-base font-black text-cyellow leading-none">
-                {formatCurrency(getComboMealPrice(foodItem))}
+                {formatCurrency(price)}
               </span>
             </div>
           ) : (
@@ -183,8 +181,8 @@ export default function ExploreFoods() {
 
   const flattenedItems = useMemo(
     () =>
-      items.map((item: any) => {
-        const firstVariant = item.variants?.[0] ?? null;
+      filterMenuItemsForChannel(items, "online").map((item: any) => {
+        const firstVariant = getFirstChannelVariant(item.variants, "online");
         return {
           ...item,
           selectedVariant: firstVariant,

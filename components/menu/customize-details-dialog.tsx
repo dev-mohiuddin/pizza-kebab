@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Check, Minus, Plus } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, filterVariantsForChannel, getChannelPrice } from "@/lib/utils";
 import { useState, useMemo, useCallback } from "react";
 import { addItem } from "@/redux/slices/cart-slice";
 import { fetchEssentialMenu } from "@/redux/slices/essentail-menu-slice";
@@ -222,11 +222,17 @@ export default function CustomizeButton({
   );
 
   // Get selected variant data (memoized)
+  const channelVariants = useMemo(
+    () => filterVariantsForChannel(foodItem?.variants, "online"),
+    [foodItem?.variants],
+  );
+
   const selectedVariantData = useMemo(
     () =>
-      foodItem?.variants?.find((v: any) => v.id === selectedVariant) ||
-      foodItem?.selectedVariant?.id,
-    [selectedVariant, foodItem?.variants],
+      channelVariants.find((v: any) => v.id === selectedVariant) ||
+      foodItem?.selectedVariant ||
+      null,
+    [selectedVariant, channelVariants, foodItem?.selectedVariant],
   );
 
   const displayName = selectedVariantData
@@ -239,9 +245,8 @@ export default function CustomizeButton({
   // Calculate total price (memoized for performance)
   const totalPrice = useMemo(() => {
     const basePrice =
-      selectedVariantData?.out_price ||
-      foodItem?.price ||
-      foodItem?.out_price ||
+      getChannelPrice(selectedVariantData, "online") ||
+      getChannelPrice(foodItem, "online") ||
       0;
 
     // Only calculate price for add-ons that are selected and NOT default
@@ -892,9 +897,8 @@ export default function CustomizeButton({
               <div className="flex flex-col gap-3">
                 <h3 className="text-xl font-medium text-[#C08C5D]">
                   {formatCurrency(
-                    selectedVariantData?.out_price ||
-                      foodItem?.price ||
-                      foodItem?.out_price ||
+                    getChannelPrice(selectedVariantData, "online") ||
+                      getChannelPrice(foodItem, "online") ||
                       0,
                   )}
                 </h3>
@@ -917,11 +921,11 @@ export default function CustomizeButton({
             </div>
 
             {/* --- Size Variant --- */}
-            {foodItem?.variants && foodItem?.variants.length > 0 && (
+            {channelVariants.length > 0 && (
               <>
                 <SectionHeader title="Size Variants" />
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                  {foodItem.variants?.map((variant: any) => (
+                  {channelVariants.map((variant: any) => (
                     <OptionCard
                       key={variant?.id}
                       label={variant?.name}
@@ -930,11 +934,7 @@ export default function CustomizeButton({
                           ? `${variant?.calorie_amount} kcal`
                           : undefined
                       }
-                      subLabel={
-                        variant?.out_price > 0
-                          ? formatCurrency(variant?.out_price)
-                          : "Free"
-                      }
+                      subLabel={formatCurrency(getChannelPrice(variant, "online") || 0)}
                       selected={selectedVariant === variant?.id}
                       onClick={() => setSelectedVariant(variant?.id)}
                       tooltip={false}

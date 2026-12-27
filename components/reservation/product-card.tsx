@@ -7,7 +7,7 @@ import InfoButton from "./info-details-dialog";
 import CustomizeButton from "./customize-details-dialog";
 import Image from "next/image";
 import AddToCartButton from "./add-to-cart-button";
-import { formatLabel, formatCurrency, getComboMealPrice } from "@/lib/utils";
+import { formatLabel, formatCurrency, getFoodItemChannelPrice } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MotionDiv } from "@/components/ui/motion";
 import { foodItemVariant } from "@/lib/animation-variants";
@@ -162,9 +162,7 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
   const variant = foodItem?.selectedVariant;
   const displayName = variant ? `${foodItem?.name}` : foodItem?.name;
   const calorie = variant ? variant.calorie_amount : foodItem?.calorie || "0";
-  const price = variant
-    ? variant.in_price
-    : foodItem?.price || foodItem?.in_price || "0";
+  const price = getFoodItemChannelPrice(foodItem, "reservation");
 
   // Compact Card View (No Image Mode - Default)
   if (!showCardImage) {
@@ -216,13 +214,7 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
                 {variant ? variant.name : "Regular"}
               </span>
 
-              {foodItem?.combo_items ? (
-                <span className="text-base font-bold text-cyellow">
-                  {formatCurrency(getComboMealPrice(foodItem))}
-                </span>
-              ) : (
-                <span className="text-base font-bold text-cyellow">{formatCurrency(price)}</span>
-              )}
+              <span className="text-base font-bold text-cyellow">{formatCurrency(price)}</span>
             </div>
 
             {/* Allergens */}
@@ -318,13 +310,7 @@ const ProductCard = ({ foodItem }: { foodItem: any }) => {
               {variant ? variant.name : "Regular"}
             </span>
 
-            {foodItem?.combo_items ? (
-              <span className="text-lg font-bold text-cyellow">
-                {formatCurrency(getComboMealPrice(foodItem))}
-              </span>
-            ) : (
-              <span className="text-lg font-bold text-cyellow">{formatCurrency(price)}</span>
-            )}
+            <span className="text-lg font-bold text-cyellow">{formatCurrency(price)}</span>
           </div>
 
           {/* Allergens Logic */}

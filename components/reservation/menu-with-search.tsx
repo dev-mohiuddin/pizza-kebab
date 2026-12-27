@@ -276,7 +276,8 @@ function FilteredMenuContent({
           menuItemId,
           id,
           reservationId,
-          reservationKey
+          reservationKey,
+          "reservation",
         );
         fetchedItems = data?.items ?? [];
         fetchedSubCategories = data?.subCategories ?? [];
