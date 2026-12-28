@@ -66,6 +66,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OrderSuccessModal } from "@/components/checkout/order-success-modal";
 import PreorderDateTimePicker from "@/components/checkout/preorder-datetime-picker";
 import FulfillmentTimeCard from "@/components/checkout/fulfillment-time-card";
+import TipsSelector, {
+  getTipsAmount,
+  INITIAL_TIPS_STATE,
+  type TipsState,
+} from "@/components/checkout/tips-selector";
 import {
   formatTimeLabel,
   getEarliestFulfillmentTime,
@@ -206,6 +211,8 @@ const OrderSummary = memo(
     applyingDiscount = false,
     deliveryQuote = null,
     grandTotalOverride = null,
+    tipsState = INITIAL_TIPS_STATE,
+    onTipsChange,
   }: {
     cartItems: any[];
     vatBreakdown: any;
@@ -234,7 +241,12 @@ const OrderSummary = memo(
     applyingDiscount?: boolean;
     deliveryQuote?: DeliveryChargeQuote | null;
     grandTotalOverride?: number | null;
+    tipsState?: TipsState;
+    onTipsChange?: (next: TipsState) => void;
   }) => {
+    const tipsAmount = onTipsChange
+      ? getTipsAmount(tipsState, vatBreakdown?.subtotal)
+      : 0;
     const calculatedTotalToPay = useMemo(() => {
       if (
         grandTotalOverride !== null &&
@@ -242,20 +254,23 @@ const OrderSummary = memo(
         Number.isFinite(Number(grandTotalOverride))
       ) {
         const advance = showAdvanceAmount ? advanceAmount || 0 : 0;
-        return Math.max(0, Number(grandTotalOverride) - advance);
+        return Math.max(0, Number(grandTotalOverride) - advance) + tipsAmount;
       }
       const baseTotal = vatBreakdown?.finalTotal || 0;
       const advance = showAdvanceAmount ? advanceAmount || 0 : 0;
-      return Math.max(
-        0,
-        baseTotal -
-          (discount || 0) -
-          (onlineDiscountAmount || 0) +
-          (showDeliveryCharge ? deliveryCharge : 0) +
-          (showServiceCharge ? serviceCharge : 0) -
-          advance,
+      return (
+        Math.max(
+          0,
+          baseTotal -
+            (discount || 0) -
+            (onlineDiscountAmount || 0) +
+            (showDeliveryCharge ? deliveryCharge : 0) +
+            (showServiceCharge ? serviceCharge : 0) -
+            advance,
+        ) + tipsAmount
       );
     }, [
+      tipsAmount,
       grandTotalOverride,
       vatBreakdown?.finalTotal,
       discount,
@@ -341,6 +356,14 @@ const OrderSummary = memo(
                 </div>
               </div>
 
+              {onTipsChange && (
+                <TipsSelector
+                  subtotal={Number(vatBreakdown?.subtotal) || 0}
+                  value={tipsState}
+                  onChange={onTipsChange}
+                />
+              )}
+
               <Separator />
             </>
           )}
@@ -353,6 +376,15 @@ const OrderSummary = memo(
                 {formatCurrency(vatBreakdown?.subtotal)}
               </span>
             </div>
+
+            {tipsAmount > 0 && (
+              <div className="flex justify-between text-muted-foreground">
+                <span>Tips</span>
+                <span className="font-medium text-foreground">
+                  {formatCurrency(tipsAmount)}
+                </span>
+              </div>
+            )}
 
             {showDeliveryCharge && (
               <div className="flex justify-between items-center text-muted-foreground">
@@ -877,6 +909,7 @@ export default function Checkout() {
     useState<DiscountCalculationQuote | null>(null);
   const [voucherCode, setVoucherCode] = useState<string>("");
   const [appliedVoucher, setAppliedVoucher] = useState<string | null>(null);
+  const [tipsState, setTipsState] = useState<TipsState>(INITIAL_TIPS_STATE);
   const [applyingDiscount, setApplyingDiscount] = useState(false);
   const [autoDiscountOffer, setAutoDiscountOffer] = useState<any>(null);
 
@@ -1046,6 +1079,13 @@ export default function Checkout() {
         ? isTruthy(setting?.delivery_allow_note)
         : false;
 
+  const isTipsAllowed =
+    deliveryType === "pickup"
+      ? isTruthy(setting?.pickup_allow_tips)
+      : deliveryType === "delivery"
+        ? isTruthy(setting?.delivery_allow_tips)
+        : false;
+
   useEffect(() => {
     if (!canShowCard && paymentMethod === "card" && canShowCash) {
       setValue("paymentMethod", "cash");
@@ -1059,6 +1099,7 @@ export default function Checkout() {
     setDiscountQuote(null);
     setDiscount(0);
     setAppliedVoucher(null);
+    setTipsState(INITIAL_TIPS_STATE);
   }, [deliveryType]);
 
   useEffect(() => {
@@ -1379,6 +1420,13 @@ export default function Checkout() {
     vatData.is_vat_enabled,
   ]);
 
+  const tipsAmount = isTipsAllowed
+    ? getTipsAmount(
+        tipsState,
+        Number(effectiveVatBreakdown?.subtotal ?? totalPrice ?? 0),
+      )
+    : 0;
+
   const effectiveVatData = useMemo(() => {
     const activeQuote = discountQuote || (deliveryType === "delivery" ? deliveryQuote : null);
     if (activeQuote) {
@@ -1542,6 +1590,7 @@ export default function Checkout() {
         delivery_total: appliedDeliveryTotal,
         distance_miles: appliedDistanceMiles,
         discount_amount: parseFloat(Number(appliedDiscountAmount || 0).toFixed(2)),
+        tips: tipsAmount,
         total: orderPayableTotal,
         source: typeof window !== "undefined" && localStorage.getItem("order_source") ? localStorage.getItem("order_source") : "website",
         stage: values.preOrder ? "pre_order" : "pending",
@@ -1599,6 +1648,7 @@ export default function Checkout() {
           toast.info("Payment gateway opened. Please complete your payment.");
           removeFilteredItemsFromCart();
           setAppliedVoucher(null);
+          setTipsState(INITIAL_TIPS_STATE);
           setDiscountQuote(null);
           localStorage.removeItem("order_source");
           return;
@@ -1610,6 +1660,7 @@ export default function Checkout() {
         toast.success("Order placed successfully!");
         removeFilteredItemsFromCart();
         setAppliedVoucher(null);
+        setTipsState(INITIAL_TIPS_STATE);
         setDiscountQuote(null);
         localStorage.removeItem("order_source");
       } else {
@@ -1635,6 +1686,7 @@ export default function Checkout() {
       effectiveVatBreakdown,
       effectiveVatData,
       totalPrice,
+      tipsAmount,
       removeFilteredItemsFromCart,
       reservationId,
       reservationKey,
@@ -1965,16 +2017,19 @@ export default function Checkout() {
       discountQuote?.grand_total !== null &&
       Number.isFinite(Number(discountQuote.grand_total))
     ) {
-      return Math.max(0, Number(discountQuote.grand_total));
+      return Math.max(0, Number(discountQuote.grand_total)) + tipsAmount;
     }
-    return Math.max(
-      0,
-      (effectiveVatBreakdown?.finalTotal || 0) -
-        effectiveDiscount +
-        (deliveryType === "delivery" ? deliveryCharge : 0) +
-        effectiveServiceCharge,
+    return (
+      Math.max(
+        0,
+        (effectiveVatBreakdown?.finalTotal || 0) -
+          effectiveDiscount +
+          (deliveryType === "delivery" ? deliveryCharge : 0) +
+          effectiveServiceCharge,
+      ) + tipsAmount
     );
   }, [
+    tipsAmount,
     deliveryCharge,
     deliveryType,
     discountQuote?.grand_total,
@@ -2320,6 +2375,8 @@ export default function Checkout() {
                       onApplyDiscount={applyDiscount}
                       voucherCode={voucherCode}
                       onVoucherChange={setVoucherCode}
+                      tipsState={tipsState}
+                      onTipsChange={isTipsAllowed ? setTipsState : undefined}
                       showVoucher={true}
                       showDiscount={true}
                       showDeliveryCharge={deliveryType === "delivery"}
@@ -2460,6 +2517,8 @@ export default function Checkout() {
                     onApplyDiscount={applyDiscount}
                     voucherCode={voucherCode}
                     onVoucherChange={setVoucherCode}
+                    tipsState={tipsState}
+                    onTipsChange={isTipsAllowed ? setTipsState : undefined}
                     showVoucher={!isReservationDataReady}
                     showDiscount={!isReservationDataReady}
                     showDeliveryCharge={!isReservationDataReady && deliveryType === "delivery"}

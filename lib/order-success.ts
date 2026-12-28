@@ -4,6 +4,13 @@ export interface OrderCustomization {
   isExtra: boolean;
 }
 
+export interface OrderChargeLine {
+  key: string;
+  label: string;
+  amount: number;
+  badge?: string;
+}
+
 export interface OrderSuccessSummary {
   orderId: string;
   dayOrderNumber?: string | number | null;
@@ -13,11 +20,7 @@ export interface OrderSuccessSummary {
   formattedAddress: string;
   items: any[];
   subtotal: number;
-  vatAmount: number;
-  vatType: string;
-  serviceCharge: number;
-  deliveryCharge: number;
-  discountTotal: number;
+  charges: OrderChargeLine[];
   totalPrice: number;
   paymentMethod: string;
 }
@@ -52,9 +55,60 @@ export function getItemCustomizations(item: any): OrderCustomization[] {
   ];
 }
 
+const toMoney = (value: unknown) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0
+    ? Math.round(amount * 100) / 100
+    : 0;
+};
+
+const firstMoney = (...values: unknown[]) => {
+  for (const value of values) {
+    const amount = toMoney(value);
+    if (amount > 0) return amount;
+  }
+  return 0;
+};
+
+const sumMoney = (list: unknown, key: string) =>
+  Array.isArray(list)
+    ? list.reduce((total, entry) => total + toMoney(entry?.[key]), 0)
+    : 0;
+
+const isDisabledFlag = (value: unknown) =>
+  value === false || value === 0 || value === "0" || value === "false";
+
+function getOrderTips(orderData: any) {
+  const resolved = firstMoney(
+    orderData?.total_tips_amount,
+    orderData?.tips_amount,
+    orderData?.distributed_tips_amount,
+    sumMoney(orderData?.tips_breakdown, "tip_amount"),
+    orderData?.payment?.tip_amount,
+    orderData?.payment?.tips_amount,
+  );
+  if (resolved > 0) return resolved;
+  return orderData?.tip_type === "percentage" ? 0 : toMoney(orderData?.tips);
+}
+
 export function getOrderSuccessSummary(orderData: any): OrderSuccessSummary {
   const delivery = orderData?.delivery;
   const subtotal = Number(orderData?.subtotal || orderData?.order_total || 0);
+
+  const charges: OrderChargeLine[] = [];
+  const vat = toMoney(orderData?.vat?.total_vat ?? orderData?.total_vat);
+  const vatType = String(orderData?.vat?.type || orderData?.vat_type || "").toLowerCase();
+  const hideVat =
+    isDisabledFlag(orderData?.vat?.is_vat_enabled) ||
+    isDisabledFlag(orderData?.vat?.show_in_receipt);
+  if (vat > 0 && !hideVat) {
+    charges.push({ key: "vat", label: "VAT", amount: vat, badge: vatType || undefined });
+  }
+
+  const tips = getOrderTips(orderData);
+  if (tips > 0) {
+    charges.push({ key: "tips", label: "Tips", amount: tips });
+  }
 
   return {
     orderId:
@@ -78,15 +132,7 @@ export function getOrderSuccessSummary(orderData: any): OrderSuccessSummary {
       .join(", "),
     items: orderData?.items || [],
     subtotal,
-    vatAmount: Number(orderData?.vat?.total_vat ?? orderData?.total_vat ?? 0),
-    vatType: orderData?.vat?.type || orderData?.vat_type || "",
-    serviceCharge: Number(
-      orderData?.service_charge_amount ?? orderData?.service_charge ?? 0,
-    ),
-    deliveryCharge: Number(orderData?.delivery_charge || 0),
-    discountTotal: Number(
-      orderData?.discount_total ?? orderData?.discount_amount ?? 0,
-    ),
+    charges,
     totalPrice: Number(
       orderData?.total_price ?? orderData?.order_total ?? subtotal,
     ),

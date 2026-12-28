@@ -53,11 +53,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
     formattedAddress,
     items,
     subtotal,
-    vatAmount,
-    vatType,
-    serviceCharge,
-    deliveryCharge,
-    discountTotal,
+    charges,
     totalPrice,
     paymentMethod,
   } = summary;
@@ -260,44 +256,24 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
                 </span>
               </div>
 
-              {vatAmount > 0 && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>VAT{vatType ? ` (${vatType})` : ""}</span>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(vatAmount)}
-                  </span>
-                </div>
-              )}
-
-              {discountTotal > 0 && (
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-                  <span>Discount</span>
-                  <span>-{formatCurrency(discountTotal)}</span>
-                </div>
-              )}
-
-              {serviceCharge > 0 && (
-                <div className="flex justify-between items-center text-muted-foreground">
+              {charges.map((charge) => (
+                <div
+                  key={charge.key}
+                  className="flex justify-between items-center gap-3 text-muted-foreground"
+                >
                   <div className="flex items-center gap-1.5">
-                    <span>Service Charge</span>
-                    <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
-                      {orderType === "pickup" ? "Pickup" : "Delivery"}
-                    </span>
+                    <span>{charge.label}</span>
+                    {charge.badge && (
+                      <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                        {charge.badge}
+                      </span>
+                    )}
                   </div>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(serviceCharge)}
+                  <span className="font-medium text-foreground whitespace-nowrap">
+                    {formatCurrency(charge.amount)}
                   </span>
                 </div>
-              )}
-
-              {deliveryCharge > 0 && (
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Delivery Charge</span>
-                  <span className="font-medium text-foreground">
-                    {formatCurrency(deliveryCharge)}
-                  </span>
-                </div>
-              )}
+              ))}
 
               <Separator className="my-2 border-border/80" />
 

@@ -1,6 +1,7 @@
 import { formatCurrency } from "@/lib/utils";
 import {
   getItemCustomizations,
+  type OrderChargeLine,
   type OrderSuccessSummary,
 } from "@/lib/order-success";
 
@@ -11,13 +12,18 @@ const metaRow = (label: string, value: string) => `
   </div>
 `;
 
-const moneyRow = (label: string, amount: number, extra = "") =>
-  amount > 0
-    ? `<div class="meta-row" ${extra}>
-        <span class="meta-label" ${extra}>${label}</span>
-        <span class="meta-value">${label === "Discount" ? "-" : ""}${formatCurrency(amount)}</span>
-      </div>`
-    : "";
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const chargeRow = (charge: OrderChargeLine) =>
+  metaRow(
+    escapeHtml(`${charge.label}${charge.badge ? ` (${charge.badge})` : ""}:`),
+    formatCurrency(charge.amount),
+  );
 
 export function printOrderReceipt(summary: OrderSuccessSummary) {
   const printIframe = document.createElement("iframe");
@@ -125,17 +131,7 @@ export function printOrderReceipt(summary: OrderSuccessSummary) {
           </div>
           <div class="section-divider"></div>
           ${metaRow("Subtotal:", formatCurrency(summary.subtotal))}
-          ${
-            summary.vatAmount > 0
-              ? metaRow(
-                  `VAT${summary.vatType ? ` (${summary.vatType})` : ""}:`,
-                  formatCurrency(summary.vatAmount),
-                )
-              : ""
-          }
-          ${moneyRow("Service Charge", summary.serviceCharge)}
-          ${moneyRow("Delivery Fee", summary.deliveryCharge)}
-          ${moneyRow("Discount", summary.discountTotal, 'style="color: #16a34a;"')}
+          ${summary.charges.map(chargeRow).join("")}
           <div class="total-row">
             <span>Total to Pay:</span>
             <span>${formatCurrency(summary.totalPrice)}</span>
