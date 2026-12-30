@@ -104,6 +104,26 @@ export function getOrderReadyText(
   return asapMinutes ? `~${asapMinutes} mins` : "";
 }
 
+// The order response may leave out the ready time, so keep what the customer saw at checkout
+export function withReadyTime(
+  orderData: any,
+  payload: any,
+  leadMinutes: number,
+): any {
+  const preOrderAt = payload?.pre_order_date_and_time;
+  return {
+    ...orderData,
+    delivery: {
+      ...orderData?.delivery,
+      time_option: preOrderAt ? "custom" : payload?.delivery?.time_option,
+      requested_time: preOrderAt || payload?.delivery?.requested_time,
+    },
+    pickup_time: orderData?.pickup_time || leadMinutes,
+    delivery_time: orderData?.delivery_time || leadMinutes,
+    cooking_time: orderData?.cooking_time || leadMinutes,
+  };
+}
+
 export function combineDateAndTime(
   date: Date,
   hours: number,

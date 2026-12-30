@@ -79,6 +79,7 @@ import {
   readPositiveMinutes,
   resolveFulfillmentDateTime,
   toLocalDateTimeValue,
+  withReadyTime,
   type FulfillmentTimeOption,
 } from "@/lib/checkout-fulfillment-time";
 
@@ -1656,7 +1657,9 @@ export default function Checkout() {
         }
 
         isOrderPlacedRef.current = true;
-        setPlacedOrderData(orderData);
+        setPlacedOrderData(
+          withReadyTime(orderData, payload, fulfillmentLeadMinutes),
+        );
         setShowSuccessModal(true);
         toast.success("Order placed successfully!");
         removeFilteredItemsFromCart();
