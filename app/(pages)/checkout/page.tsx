@@ -56,7 +56,6 @@ import {
 } from "@/lib/api/delivery-charge";
 import { getReservationDetails } from "@/lib/api/server-api";
 import {
-  clearReservationDetails,
   setError,
   setLoading,
   setReservationData,
@@ -1009,7 +1008,6 @@ export default function Checkout() {
       return;
     }
 
-    dispatch(clearReservationDetails());
     dispatch(setLoading(true));
     getReservationDetails(reservationId, reservationKey)
       .then((data) => {
@@ -1079,12 +1077,15 @@ export default function Checkout() {
         ? isTruthy(setting?.delivery_allow_note)
         : false;
 
+  // Tips are only for pickup and delivery, never for reservation
+  const isReservationCheckout = type === "reservation" || hasReservationParams;
   const isTipsAllowed =
-    deliveryType === "pickup"
+    !isReservationCheckout &&
+    (deliveryType === "pickup"
       ? isTruthy(setting?.pickup_allow_tips)
       : deliveryType === "delivery"
         ? isTruthy(setting?.delivery_allow_tips)
-        : false;
+        : false);
 
   useEffect(() => {
     if (!canShowCard && paymentMethod === "card" && canShowCash) {
@@ -2507,32 +2508,36 @@ export default function Checkout() {
                     </div>
                   </>
                 ) : (
-                  <OrderSummary
-                    cartItems={filteredCartItems}
-                    vatBreakdown={effectiveVatBreakdown}
-                    vatData={effectiveVatData}
-                    paymentMethod={paymentMethod}
-                    loading={loading}
-                    discount={appliedDiscountAmount}
-                    onApplyDiscount={applyDiscount}
-                    voucherCode={voucherCode}
-                    onVoucherChange={setVoucherCode}
-                    tipsState={tipsState}
-                    onTipsChange={isTipsAllowed ? setTipsState : undefined}
-                    showVoucher={!isReservationDataReady}
-                    showDiscount={!isReservationDataReady}
-                    showDeliveryCharge={!isReservationDataReady && deliveryType === "delivery"}
-                    deliveryCharge={deliveryCharge}
-                    deliveryQuote={deliveryQuote}
-                    serviceCharge={effectiveServiceCharge}
-                    showServiceCharge={effectiveServiceCharge > 0}
-                    deliveryType={deliveryType}
-                    showPayButton={!isReservationDataReady}
-                    appliedVoucher={appliedVoucher}
-                    discountName={autoDiscountOffer?.name}
-                    onlineDiscountAmount={onlineDiscountAmount}
-                    applyingDiscount={applyingDiscount}
-                  />
+                  <>
+                    <Card className="shadow-none flex-1 h-fit">
+                      <CardContent className="p-6">
+                        <h3 className="text-lg font-medium text-foreground mb-4">
+                          Reservation Details
+                        </h3>
+                        <p className="text-sm text-destructive">
+                          We could not load your reservation details. Please
+                          refresh the page or open your reservation link again.
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <div className="flex-1">
+                      <OrderSummary
+                        cartItems={filteredCartItems}
+                        vatBreakdown={vatBreakdown}
+                        vatData={vatData}
+                        paymentMethod={paymentMethod}
+                        loading={loading}
+                        discount={0}
+                        onApplyDiscount={applyDiscount}
+                        voucherCode={voucherCode}
+                        onVoucherChange={setVoucherCode}
+                        showVoucher={false}
+                        showDiscount={false}
+                        showDeliveryCharge={false}
+                        showPayButton={false}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
             )}
